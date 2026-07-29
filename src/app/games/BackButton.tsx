@@ -13,7 +13,7 @@ export default function BackButton(){
                 router.back();
                 setTimeout(() => router.refresh(), 0) //force refresh on page its going back to
             }}
-            className="text-sm underline cursor-pointer"       
+            className="btn btn-ghost btn-sm"
         >
             Back
         </button>

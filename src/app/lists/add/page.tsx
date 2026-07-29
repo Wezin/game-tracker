@@ -5,52 +5,54 @@ import Link from "next/link";
 export default function addListForm(){
 
     return(
-        <main className="p-8">
-            <div className="flex items-center justify-between"> {/* header */}
-                <h1 className="text-2xl font-bold">Create List</h1>
-                <Link className="text-sm text-gray-500 underline" href="/lists">Back</Link> {/* Back button */}            
+        <div className="page max-w-2xl">
+            <div className="page-header"> {/* header */}
+                <h1 className="page-title">Create List</h1>
+                <Link className="btn-text" href="/lists">← Back</Link> {/* Back button */}
             </div>
 
-            <form action={createList} className="mt-6 space-y-4 max-w-md">
+            <form action={createList} className="card mt-6 space-y-5 p-6">
                 <div> {/* List name */}
-                    <label className="block text-sm font-medium">List Name:</label>
-                    <input  
+                    <label className="field-label">List Name</label>
+                    <input
                         name="name"
                         placeholder="Favourite Action Games"
-                        className="mt-1 w-full rounded border p-2"
+                        className="input"
                         required
                     />
                 </div>
                 <div> {/* List description */}
-                    <label className="block text-sm font-medium">Description:</label>
-                    <textarea 
+                    <label className="field-label">Description</label>
+                    <textarea
                         name="description"
                         placeholder="Games I believe have the best action"
-                        className="mt-1 w-full rounded border p-2"
+                        className="textarea"
                         rows={3}
                     />
                 </div> {/* Public or Private list */}
-                <fieldset className="flex items-center gap-6"> {/* Private or Public list */}
-                    <legend className="text-sm font-medium">Visibility:</legend>
-                    <label className="flex item-center gap-2 text-sm">
-                    <input 
-                        type="radio"
-                        value={"true"}
-                        name="isPublic"
-                        required
-                    />
-                    Public</label>
-                    <label className="flex item-center gap-2 text-sm"> 
-                    <input 
-                        type="radio"
-                        value={"false"}
-                        name="isPublic" 
+                <fieldset> {/* Private or Public list */}
+                    <legend className="field-label">Visibility</legend>
+                    <div className="flex items-center gap-6">
+                        <label className="flex items-center gap-2 text-sm">
+                        <input
+                            type="radio"
+                            value={"true"}
+                            name="isPublic"
+                            required
                         />
-                    Private</label> 
+                        Public</label>
+                        <label className="flex items-center gap-2 text-sm">
+                        <input
+                            type="radio"
+                            value={"false"}
+                            name="isPublic"
+                            />
+                        Private</label>
+                    </div>
                 </fieldset>
-                <button className="rounded bg-black px-4 py-2 text-white cursor-pointer">Create List</button>
+                <button className="btn btn-primary">Create List</button>
             </form>
-        </main>
+        </div>
 
     );
 }

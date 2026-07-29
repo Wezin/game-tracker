@@ -86,48 +86,48 @@ export default function GameSearchPage() {
     }, [query]);
 
     return (
-        <main className="p-8 max-w-3xl mx-auto">
-            <h1 className="text-2xl font-bold">Search Games (IGDB)</h1> {/* Page title */}
+        <div className="page max-w-3xl">
+            <h1 className="page-title">Search Games (IGDB)</h1> {/* Page title */}
 
-            <div className="mt-4"> {/* Search box */}
-                <label className="block text-sm font-medium">Game name</label>
-                <input 
+            <div className="mt-6"> {/* Search box */}
+                <label className="field-label">Game name</label>
+                <input
                     value={query} //Store input into query
                     onChange={(e) => setQuery(e.target.value)} //update state when user types
                     placeholder="Elden Ring"
-                    className="mt-1 w-full rounded border px-3 py-2" 
+                    className="input"
                 />
-                <p className="mt-1 text-sm text-gray-500">Type at least 2 characters.</p> {/*Let user know to type at least 2 characters*/}
+                <p className="mt-1.5 text-xs" style={{ color: "var(--muted-2)" }}>Type at least 2 characters.</p> {/*Let user know to type at least 2 characters*/}
             </div>
 
             {loading && ( //Show "Loading" while requesting
-                <p className="mt-4 text-sm text-gray-600">Searching</p>
+                <p className="mt-4 text-sm" style={{ color: "var(--muted)" }}>Searching…</p>
             )}
 
             {error && ( ////Display error message if error occurs
-                <p className="mt-4 text-sm text-gray-600">{error}</p>  
+                <p className="mt-4 text-sm" style={{ color: "var(--muted)" }}>{error}</p>
             )}
 
             <ul className="mt-6 space-y-3"> {/* List results */}
                 {games.map((g) => (
-                    <li key={g.id} className="rounded border p-4 flex gap-4 items-center">
-                        
+                    <li key={g.id} className="card card-hover flex items-center gap-4 p-4">
+
                         {g.coverUrl ? ( //if game has image, display it, else placeholder cover
-                            <img src={g.coverUrl} alt={g.name} className="w-12 h-16 object-cover rounded"/>
+                            <img src={g.coverUrl} alt={g.name} className="w-12 h-16 object-cover rounded-lg"/>
                         ) : (
-                            <div className="w-12 h-16 bg-gray-200 rounded"/>
+                            <div className="w-12 h-16 rounded-lg" style={{ background: "var(--surface-2)" }}/>
                         )}
 
                         <div className="flex-1"> {/* Text Details */}
                             <div className="font-semibold">{g.name}</div>
-                            <div className="text-sm text-gray-600">
+                            <div className="text-sm" style={{ color: "var(--muted)" }}>
                                 {g.firstReleaseDate ? new Date((g.firstReleaseDate < 10_000_000_000 ? g.firstReleaseDate * 1000 : g.firstReleaseDate)).getUTCFullYear() : null}
                             </div>
                         </div>
-                        <Link className="rounded border px-3 py-y text-sm cursor-pointer" href={`/games/${g.id}`}>View</Link> {/* View game */}
+                        <Link className="btn btn-ghost btn-sm" href={`/games/${g.id}`}>View</Link> {/* View game */}
                     </li>
                 ))}
             </ul>
-        </main>
+        </div>
     );
 }

@@ -15,34 +15,34 @@ export default function GlobalError({
     }, [error]);
 
     return (
-        <main className="p-8">
-            <div className="mx-auto max-w-xl rounded border p-6">
-                <h1 className="text-2xl font-bold">Something went wrong</h1>
+        <div className="page">
+            <div className="card mx-auto max-w-xl p-6">
+                <h1 className="page-title">Something went wrong</h1>
 
-                <p className="mt-2 text-sm text-gray-600">
-                    try again, or go back to a safe page.
+                <p className="page-subtitle">
+                    Try again, or go back to a safe page.
                 </p>
 
                 <div className="mt-6 flex gap-3">
                     <button
                         type="button"
                         onClick={() => reset()} //re-render the route
-                        className="rounded border px-3 py-2 text-sm cursor-pointer"
+                        className="btn btn-primary btn-sm"
                     >
                         Try Again
                     </button>
 
                     <Link
                         href="/"
-                        className="rounded border px-3 py-2 text-sm"    
+                        className="btn btn-ghost btn-sm"
                     >
                         Home
                     </Link>
                 </div>
-                <div className="mt-6 text-xs text-gray-500 break-words">
+                <div className="mt-6 break-words text-xs" style={{ color: "var(--muted-2)" }}>
                     {error.message}
                 </div>
             </div>
-        </main>
+        </div>
     );
 }

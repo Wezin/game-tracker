@@ -4,15 +4,13 @@ import BackButton from "../BackButton";
 import { getGameByIgdbId, igdbResizeImageUrl } from "@/lib/igdb";
 import { addGameToLibrary, deleteGameFromLibrary } from "@/app/actions/library";
 import { GameStatus } from "@prisma/client";
-import { requireCurrentUser } from "@/lib/currentUser";
+import { getCurrentUser, requireCurrentUser } from "@/lib/currentUser";
+import Link from "next/link";
 
 
 export default async function GamePage(
     { params }: { params: Promise<{igdbId: string}>}
 ) { 
-
-    //get user
-    const user = await requireCurrentUser();
 
     //Unwrap params
     const {igdbId: igdbIdStr} = await params;
@@ -49,114 +47,110 @@ export default async function GamePage(
         : null;
 
 
-    const userGame = dbGame ? await prisma.userGame.findUnique({
+    //User check
+    const user = await getCurrentUser();
+
+    const userGame = dbGame && user ? await prisma.userGame.findUnique({
         where: { userId_gameId: {userId: user.id, gameId: dbGame.id} }
-    }) 
+    })
     : null;
 
     const statusInLibrary = userGame?.status ?? null;
     
-    //Game status highligher
+    //Game status highligher — monochrome: selected status is solid, others are ghost
     function statusButtonColours(target: GameStatus, active: GameStatus | null){
-        const base = "rounded border p-2 text-2xl font-bold cursor-pointer";
-        const inactive = "bg-black text-white border-gray-600";
-        const activeMap: Record<GameStatus, string> = {
-            PLAYING: "bg-yellow-400 text-black border-yellow-500",
-            FINISHED: "bg-green-400 text-black border-green-500",
-            BACKLOG: "bg-red-400 text-black border-red-500",
-            DROPPED: "bg-yellow-400 text-black border-yellow-500",
-        };
-        return `${base} ${active === target ? activeMap[target] : inactive}`;
+        return `btn ${active === target ? "btn-primary" : "btn-ghost"}`;
     }
 
 
 
     return (
-        <main className="p-8 space-y-4"> {/*  */}
+        <div className="page space-y-6"> {/*  */}
             <div className="flex items-center justify-between"> {/* Header Display */}
-                <h1 className="text-2xl font-bold">{game.title}</h1> {/* Game Title */}
+                <h1 className="page-title">{game.title}</h1> {/* Game Title */}
                 <BackButton/>
-                
-            </div> 
-            <div className="rounded border p-4 space-y-2 flex">
-                <div className=""> {/* Game info section */}
-                    <div className="text-sm text-gray-500"> {/* Temp section for game id */}
-                        Game(igdb) ID: {igdbId} 
-                    </div>
 
-                    <div className="text-sm font-medium"></div> {/* Game Cover Art Section */}
-                    {game.coverUrl ? (
-                        <div className="mt-2 w-64 aspect-[3/4] overflow-hidden rounded border">
-                            <img 
-                                src={coverBig ?? ""} 
-                                alt={`${game.title} cover`} 
-                                className="w-full h-full object-cover" 
-                            />  
+            </div>
+            <div className="card flex flex-col gap-6 p-6 sm:flex-row">
+                <div className="flex-1 space-y-4"> {/* Game info section */}
+                    <div className="flex flex-col gap-6 sm:flex-row">
+                        {game.coverUrl ? (
+                            <div className="cover w-full max-w-[16rem] shrink-0">
+                                <img
+                                    src={coverBig ?? ""}
+                                    alt={`${game.title} cover`}
+                                />
+                            </div>
+                        ) : ( //if not image
+                            <div className="cover flex w-full max-w-[16rem] shrink-0 items-center justify-center text-sm" style={{ color: "var(--muted)" }}>
+                                No cover art
+                            </div>
+                        )}
+
+                        <div className="flex-1 space-y-4">
+                            <div className="text-xs" style={{ color: "var(--muted-2)" }}> {/* Temp section for game id */}
+                                Game (IGDB) ID: {igdbId}
+                            </div>
+
+                            <div>{/* Game Description section */}
+                                <div className="field-label">Description</div> {/* Game Description section */}
+                                <div className="text-sm leading-relaxed" style={{ color: "var(--muted)" }}>{game.description ?? "No description yet"}</div>
+                            </div>
+
+                            <div> {/* Release date */}
+                                <div className="field-label">Release Date</div>
+                                <div className="text-sm">{releaseDateString}</div>
+                            </div>
+
+                            {/* Delete Game */}
+                            {userGame ? ( //if game is in users library
+                                    <form action={deleteGameFromLibrary}>
+                                        <input type="hidden" name="igdbGameId" value={igdbId} />
+                                        <button
+                                            type="submit"
+                                            name="toBeDeleted"
+                                            value={userGame.gameId}
+                                            className="btn-text"
+                                        >
+                                            Remove From Library
+                                        </button>
+                                    </form>
+
+                                ) : null}
                         </div>
-                    ) : ( //if not image
-                        <div className="mt-2 text-sm text-gray-500">No cover art</div>
-                    )} 
-                    
-                    <div>{/* Game Description section */}
-                        <div className="text-sm font-medium"> Description:</div> {/* Game Description section */}
-                        <div className="text-sm text-gray-500">{game.description ?? "No description yet"}</div>
                     </div>
-
-                    <div className="gird grid-cols-1 sm:gird-cols-2 gap-4"> {/* Responsive gird for metadata*/}
-                        <div> {/* Game Release date section (IDK THE CLASS NAME STUFF) */}
-                            <div className="text-sm font-medium">Release Date:</div>
-                            <div className="text-sm text-gray-500">{releaseDateString}</div>
-                        </div>
-
-                        {/* Delte Game */}
-                        {userGame ? ( //if game is in users library
-                                <form action={deleteGameFromLibrary}>
-                                    <input type="hidden" name="igdbGameId" value={igdbId} />
-                                    <button 
-                                        type="submit"
-                                        name="toBeDeleted"
-                                        value={userGame.gameId}
-                                        className="text-sm underline cursor-pointer"   
-                                    >
-                                        Remove From Library
-                                    </button>
-                                </form>
-
-                            ) : (
-                                <p></p>
-                            )}
-                    </div>                 
                 </div>
-                <div> {/* Buttons */}
-                    <form action={addGameToLibrary} className="flex gap-4 item-center">
+                <div className="shrink-0 sm:w-48"> {/* Buttons */}
+                    <div className="field-label">Status</div>
+                    <form action={addGameToLibrary} className="flex flex-col gap-2">
                         <input type="hidden" name="strIgdbId" value={igdbId} />
-                        <button 
+                        <button
                             type="submit"
-                            name="status" 
+                            name="status"
                             value={"PLAYING"}
                             className={statusButtonColours(GameStatus.PLAYING, statusInLibrary)}
                             >Playing
                         </button>
 
-                        <button 
+                        <button
                             type="submit"
-                            name="status" 
+                            name="status"
                             value={"FINISHED"}
                             className={statusButtonColours(GameStatus.FINISHED, statusInLibrary)}
                             >Finished
                         </button>
 
-                        <button 
+                        <button
                             type="submit"
-                            name="status" 
+                            name="status"
                             value={"BACKLOG"}
                             className={statusButtonColours(GameStatus.BACKLOG, statusInLibrary)}
                             >Backlog
                         </button>
-                        
+
                     </form>
                 </div>
-            </div> 
-        </main>
+            </div>
+        </div>
     );
 }

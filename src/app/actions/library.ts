@@ -3,14 +3,17 @@
 import { prisma } from "@/lib/prisma"; //import Prisma client so we can talk to Postgres
 import { GameStatus, ActivityType } from "@prisma/client"; //import statuses from db
 import { redirect } from "next/navigation"; // Redirects the uiser to another page after certain action finishes
-import { requireCurrentUser } from "@/lib/currentUser";
+import { getCurrentUser, requireCurrentUser } from "@/lib/currentUser";
 import { getGameByIgdbId } from "@/lib/igdb";
 import { statusCodes } from "better-auth";
 
 type AddGameState = {ok: boolean; error: string | null}; //Defines the state your form receives back from the actions
 
+//Check if user is signed in 
+
 //Add game to library
 export async function addGameToLibrary(formData: FormData){
+
     const strIgdbId = String(formData.get("strIgdbId") ?? "").trim();
     const strGameStatus = String(formData.get("status") ?? "").trim();
 

@@ -46,68 +46,67 @@ export default async function DisplayList(
     )
     
     return(
-        <main className="p-8">
-            <div className=""> {/* Header */}
-                <h1 className="text-2xl font-bold">{list.name}</h1>
-                <p className="text-sm text-gray-500">{list.descirption ?? "No description"}</p>
-                <Link className="text-sm text-gray-500 underline" href={"/lists"}>Your Lists</Link>
+        <div className="page">
+            <div className="page-header"> {/* Header */}
+                <div>
+                    <h1 className="page-title">{list.name}</h1>
+                    <p className="page-subtitle">{list.descirption ?? "No description"}</p>
+                </div>
+                <Link className="btn-text" href={"/lists"}>← Your Lists</Link>
+            </div>
+
+            <div className="mt-4"> {/* Add game link */}
+                <Link className="btn btn-primary btn-sm" href={`/lists/${listId}/add`}>Add Game To List</Link>
             </div>
 
             {/* Games in list display */}
-           <div className="mt-3 rounded border p-4">
+           <div className="mt-6">
             {list.items.length === 0 ? (
-                    <p className="mt-6 text-gray-500">This list is empty</p>
+                    <div className="empty-state">This list is empty</div>
             ) : (
-                    <ul className="mt-6 space-y-3">
-                        <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:gird-cols-7 gap-4">
+                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-7 gap-4">
                             {list.items.map((entry) => {
-                                const ug = userGameByGameId.get(entry.gameId); //Current 
-                                const cover = entry.game.coverUrl ? igdbResizeImageUrl(entry.game.coverUrl, "t_cover_big") : null; 
+                                const ug = userGameByGameId.get(entry.gameId); //Current
+                                const cover = entry.game.coverUrl ? igdbResizeImageUrl(entry.game.coverUrl, "t_cover_big") : null;
                                 return (
-                                    <li key={entry.id} className="p-4">
+                                    <div key={entry.id}>
                                         {ug ? (
 
                                             <div>
-                                                <Link 
-                                                    key={entry.id}
+                                                <Link
                                                     href={`/games/${entry.game.igdbId}`}
-                                                    className="group relative block pb-5"
+                                                    className="group relative block"
                                                 >
-                                                    <div className={`aspect-[3/4] w-full overflow-hidden rounded-lg`}>
+                                                    <div className="cover cover-hover">
                                                         {cover ? (
-                                                            <img 
-                                                                src={cover} 
+                                                            <img
+                                                                src={cover}
                                                                 alt={entry.game.title}
-                                                                className="h-full w-full object-cover group-hover:scale-105 transition-transform" 
                                                             />
                                                         ) : (
-                                                            <div className="h-full w-full object-cover group-hover:scale-105 transition-transform">
+                                                            <div className="h-full w-full flex items-center justify-center text-xs" style={{ color: "var(--muted)" }}>
                                                                 No Cover
                                                             </div>
                                                         )}
                                                     </div>
                                                 </Link>
-                                                <form action={removeGameFromList}> {/* Delete game option*/}
+                                                <form action={removeGameFromList} className="mt-2"> {/* Delete game option*/}
                                                     <input type="hidden" name="listId" value={listId}/>
-                                                    <button type="submit" name="gameId" value={ug?.gameId} className="text-sm text-gray-500 underline cursor-pointer">Delete Game</button>
-                                                </form> 
+                                                    <button type="submit" name="gameId" value={ug?.gameId} className="btn-text text-xs">Delete Game</button>
+                                                </form>
                                             </div>
                                             ) : ( //if not in users game library
-                                                "Not in your library"                                                   
+                                                <p className="text-xs" style={{ color: "var(--muted-2)" }}>Not in your library</p>
                                                 )
-                                        }                                  
-                                    </li>
+                                        }
+                                    </div>
                                 )
                             })}
                         </div>
-                    </ul>
             )}
            </div>
-            <div className="mt-7"> {/* Add and delete game option */}
-                <Link className="text-sm text-gray-500 underline" href={`/lists/${listId}/add`}>Add Game To List</Link>
-            </div>
-        </main>
+        </div>
 
-    
+
     )
 }

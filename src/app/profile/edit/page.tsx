@@ -51,85 +51,85 @@ export default async function editProfilePage(
             : null;
 
     return(
-        <main className="p-8">
-            <div> {/* Header */}
-                <h1 className="text-2xl font-bold">Edit Profile</h1>
-                <Link className="text-sm text-gray-500 underline" href={"/profile/edit/password"}>Change Password</Link>
+        <div className="page max-w-3xl">
+            <div className="page-header"> {/* Header */}
+                <h1 className="page-title">Edit Profile</h1>
+                <Link className="btn-text" href={"/profile/edit/password"}>Change Password</Link>
             </div>
 
             {errorMessage && ( // show only if error exists
-                <div className="mt-4 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-700">
+                <div className="mt-4 rounded-xl border p-3 text-sm" style={{ borderColor: "var(--border-strong)", color: "var(--foreground)" }}>
                     {errorMessage}
                 </div>
             )}
-            
-            <form action={editAccount}>
-                <div className=""> {/* Change name */}
-                    <label>Name:  </label>
-                    <input 
+
+            <form action={editAccount} className="card mt-6 space-y-6 p-6">
+                <div> {/* Change name */}
+                    <label className="field-label">Name</label>
+                    <input
                         type="text"
                         name="newName"
                         defaultValue={String(user.name)}
                         placeholder="John"
-                        className="mt-3 mt-1 w-50 rounded border p-0.5"
+                        className="input max-w-xs"
                     />
                 </div>
-                <div className="">  {/* Change bio */}
-                    <label htmlFor="bio" className="block ">Bio:  </label>
-                    <textarea 
+                <div>  {/* Change bio */}
+                    <label htmlFor="bio" className="field-label">Bio</label>
+                    <textarea
                         name="bio"
                         rows= {5}
                         placeholder="I started playing games at 8 and I play on PC..."
-                        className="-mt-5 w-60 rounded border p-0.5 ml-13"
+                        className="textarea max-w-md"
                     ></textarea>
                 </div>
-                <div className="mt-6"> {/* Store favourite Games */}
-                    <div className="text-sm font-medium">Favourite Games (Top 5)</div>
-                    <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2 max-w-x1">
+                <div> {/* Store favourite Games */}
+                    <div className="section-title">Favourite Games (Top 5)</div>
+                    <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                         {[1, 2, 3, 4, 5].map((pos) => (
-                            <div key={pos} className="rounded border p-5">
-                                <div className="text-xs text-gray-500">Slot {pos}</div>
+                            <div key={pos} className="surface-muted p-4">
+                                <div className="field-label">Slot {pos}</div>
 
-                                <select 
-                                    name={`fav${pos}GameId`} 
+                                <select
+                                    name={`fav${pos}GameId`}
                                     defaultValue={favPosition.get(pos) ?? ""}
-                                    className="text-black-500 mt-2 w-full rounded border p-2"
+                                    className="select-field mt-2"
                                 >
-                                    <option value="" className="text-black">(Empty)</option>
+                                    <option value="">(Empty)</option>
                                     {library.map((entry) => (
-                                        <option className="text-black" key={entry.game.id} value={entry.game.id}>{entry.game.title}</option>
+                                        <option key={entry.game.id} value={entry.game.id}>{entry.game.title}</option>
                                     ))}
                                 </select>
                             </div>
                         ))}
                     </div>
                 </div>
-                <div className="mt-6"> {/* Store pinned lists  */}
-                    <div className="text-sm font-medium">Pinned lists (3)</div>
-                    <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2 max-w-x1">
+                <div> {/* Store pinned lists  */}
+                    <div className="section-title">Pinned lists (3)</div>
+                    <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                         {[1, 2, 3].map((pos) => (
-                            <div key={pos} className="rounded border p-5">
-                                <div className="text-xs text-gray-500">Slot {pos}</div>
+                            <div key={pos} className="surface-muted p-4">
+                                <div className="field-label">Slot {pos}</div>
 
-                                <select 
-                                    name={`pin${pos}listId`} 
+                                <select
+                                    name={`pin${pos}listId`}
                                     defaultValue={listPosition.get(pos) ?? ""}
-                                    className="text-black-500 mt-2 w-full rounded border p-2"
+                                    className="select-field mt-2"
                                 >
-                                    <option value="" className="text-black">(Empty)</option>
+                                    <option value="">(Empty)</option>
                                     {list.map((entry) => (
-                                        <option className="text-black" key={entry.id} value={entry.id}>{entry.name}</option>
+                                        <option key={entry.id} value={entry.id}>{entry.name}</option>
                                     ))}
                                     </select>
                             </div>
                         ))}
                     </div>
                 </div>
-                <button type="submit" className="text-sm text-gray-500 underline cursor-pointer">Submit</button>
+                <button type="submit" className="btn btn-primary">Submit</button>
             </form>
 
 
-        </main>
+        </div>
 
     )
 

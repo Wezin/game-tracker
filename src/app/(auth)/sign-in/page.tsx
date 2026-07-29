@@ -9,43 +9,43 @@ export default async function signUpDisplay(){
 
 
     return(
-        <main className="p-8">
-            <div className="center-container"> {/* Header */}
-                <h1 className="text-4xl font-bold"> Game's Library</h1>
-                <p className="mt-1 text-1xl text-gray-300 font-medium">Welcome Back</p>
+        <div className="mx-auto flex min-h-[calc(100vh-73px)] w-full max-w-sm flex-col justify-center px-6 py-10">
+            <div className="text-center"> {/* Header */}
+                <h1 className="text-3xl font-bold tracking-tight">Game's Library</h1>
+                <p className="mt-2 text-sm" style={{ color: "var(--muted)" }}>Welcome back</p>
             </div>
-            <form action={signInAction} className="">
-                <div className=""> {/* Email */}
-                    <label className="text-2xl font-bold">Email:  </label>
-                    <input 
+            <form action={signInAction} className="card mt-8 space-y-4 p-6">
+                <div> {/* Email */}
+                    <label className="field-label">Email</label>
+                    <input
                         type="text"
                         name="email"
                         placeholder="gamelibrary@example.com"
-                        className="mt-5 w-60 rounded border p-1" 
+                        className="input"
                         required
                     />
                 </div>
-                
+
                 <div> {/* Password */}
-                    <label className="text-2xl font-bold">Password:  </label>
-                    <input 
+                    <label className="field-label">Password</label>
+                    <input
                         type="password"
                         name="password"
-                        className="mt-5 w-60 rounded border p-1" 
+                        className="input"
                         required
                     />
                 </div>
-                <button 
+                <button
                     type="submit"
-                    className="text-sm text-gray-500 underline cursor-pointer"
+                    className="btn btn-primary w-full"
                 >
-                    Sign-In
+                    Sign In
                 </button>
-                <div className="mt-10"> {/* Sign up button */}
-                    <p className="text-sm">Don't have an account?</p>
-                    <Link className="text-sm text-gray-500 underline cursor-pointer" href={"/sign-up"}>sign-up</Link>
-                </div>
             </form>
-        </main>
+            <div className="mt-6 text-center text-sm"> {/* Sign up button */}
+                <span style={{ color: "var(--muted)" }}>Don't have an account? </span>
+                <Link className="btn-text" href={"/sign-up"}>Sign up</Link>
+            </div>
+        </div>
     )
 }

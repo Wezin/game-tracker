@@ -28,73 +28,69 @@ export default async function AddGameToListPage(
         select: { gameId: true }, //get gameid
     });
 
-    const gameIdsInlist = new Set( 
+    const gameIdsInlist = new Set(
         itemsInList.map((x) => x.gameId)
     )
 
     return (
-        <main className="p-8">
-            <div> {/* Header */}
-                <h1 className="text-2xl font-bold"> Add Games To "{list?.name}" List</h1>
-                <Link className="Text-sm text-gray-500 underline" href={`/lists/${listId}`}>Done</Link>
+        <div className="page">
+            <div className="page-header"> {/* Header */}
+                <h1 className="page-title">Add Games To "{list?.name}"</h1>
+                <Link className="btn-text" href={`/lists/${listId}`}>Done</Link>
             </div>
                 {/* If not games, display the following */}
             {library.length === 0 ? (
-                <p className="mt-4 text-gray-500"> No games yet. Click "Add Game" to add your first game</p> // If game list empty, display this prompt
+                <div className="empty-state mt-6"> No games yet. Add games to your library first</div> // If game list empty, display this prompt
                 ) : (
-                    <ul className="mt-6 space-y-3"> {/* List container */}
-                        <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:gird-cols-7 gap-4">
+                        <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-7 gap-4">
                             { library.map((entry) => {
                                 const alreadyInList = gameIdsInlist.has(entry.gameId);
-                                const cover = entry.game.coverUrl ? igdbResizeImageUrl(entry.game.coverUrl, "t_cover_big") : null; 
-                                    
+                                const cover = entry.game.coverUrl ? igdbResizeImageUrl(entry.game.coverUrl, "t_cover_big") : null;
+
                                 return (  //loop through eahc library entry
-                                <li key={entry.id} className="p-4"> {/* Each entry section */}
-                                    <form action={addGameToList} className="">
+                                <div key={entry.id}> {/* Each entry section */}
+                                    <form action={addGameToList}>
                                         <input type="hidden" name="listId" value={listId}/> {/* Tells Server which listId */}
 
-                                            <Link 
-                                                key={entry.id}
+                                            <Link
                                                 href={`/games/${entry.game.igdbId}`}
-                                                className="group relative block pb-5"
+                                                className="group relative block"
                                             >
-                                                <div className={`aspect-[3/4] w-full overflow-hidden rounded-lg`}>
+                                                <div className="cover cover-hover">
                                                     {cover ? (
-                                                        <img 
-                                                            src={cover} 
+                                                        <img
+                                                            src={cover}
                                                             alt={entry.game.title}
-                                                            className="h-full w-full object-cover group-hover:scale-105 transition-transform" 
                                                         />
                                                     ) : (
-                                                        <div className="h-full w-full object-cover group-hover:scale-105 transition-transform">
+                                                        <div className="h-full w-full flex items-center justify-center text-xs" style={{ color: "var(--muted)" }}>
                                                             No Cover
                                                         </div>
                                                     )}
                                                 </div>
                                             </Link>
-                                            <div>
+                                            <div className="mt-2">
                                                 {alreadyInList ? ( //If this entry is already in this list, replace the button to add it to list with span message
-                                                    <span className="text-sm text-gray-500">Already in list</span>
-                                                ) : (<button 
-                                                        type="submit" 
-                                                        name="gameId" 
-                                                        value={entry.gameId} 
-                                                        className="rounded border-1 px-3 py-1 text-sm text-white cursor-pointer" >
+                                                    <span className="text-xs" style={{ color: "var(--muted-2)" }}>Already in list</span>
+                                                ) : (<button
+                                                        type="submit"
+                                                        name="gameId"
+                                                        value={entry.gameId}
+                                                        className="btn btn-ghost btn-sm w-full" >
                                                         Add Game
                                                     </button>
                                                 )}
-                                            </div>                                                                                              
+                                            </div>
                                     </form>
-                                </li>
+                                </div>
                             );
                             })}
                         </div>
-                    </ul>
                 )}
-        </main>
+        </div>
 
     )
-        
+
 
 
 

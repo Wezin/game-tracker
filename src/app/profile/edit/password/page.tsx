@@ -6,34 +6,34 @@ export default async function editProfilePage(){
     const user = await requireCurrentUser();
 
     return(
-        <main className="p-8">
+        <div className="page max-w-md">
             <div> {/* Header */}
-                <h1 className="text-2xl font-bold">Change Password</h1>
-                
+                <h1 className="page-title">Change Password</h1>
+
             </div>
-            <form action={changePassword}>
+            <form action={changePassword} className="card mt-6 space-y-5 p-6">
                 {/* Add ability to change avatar, favourite games and others later */}
-                <div className="">
-                    <label>Current Password:  </label>
-                    <input 
+                <div>
+                    <label className="field-label">Current Password</label>
+                    <input
                         type="password"
                         name="oldPassword"
-                        className="mt-3 mt-1 w-50 rounded border p-0.5"
+                        className="input"
                     />
                 </div>
-                <div className="">
-                    <label>New Password:  </label>
-                    <input 
+                <div>
+                    <label className="field-label">New Password</label>
+                    <input
                         type="password"
                         name="newPassword"
-                        className="mt-3 mt-1 w-50 rounded border p-0.5"
+                        className="input"
                     />
                 </div>
-                <button type="submit" className="text-sm text-gray-500 underline cursor-pointer">Submit</button>
+                <button type="submit" className="btn btn-primary">Submit</button>
             </form>
 
 
-        </main>
+        </div>
 
     )
 
