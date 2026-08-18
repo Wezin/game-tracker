@@ -1,0 +1,63 @@
+import type { GameStatus } from "@prisma/client";
+import { STATUS_ORDER } from "@/components/StatusPill";
+
+//Shared between the table (clickable column headers) and the grid (a sort
+//toolbar) so both views offer the exact same sort options and behave
+//identically - "universal" sorting, not two slightly different ad-hoc sorts.
+export type LibrarySortKey = "game" | "year" | "status" | "dateStarted" | "dateFinished" | "recentlyAdded";
+export type SortDir = "asc" | "desc";
+
+export type SortableLibraryRow = {
+    title: string;
+    year: number | null;
+    status: GameStatus;
+    dateStarted: string | null;
+    dateFinished: string | null;
+    createdAt: string;
+};
+
+export const LIBRARY_SORT_COLUMNS: { key: LibrarySortKey; label: string; defaultDir: SortDir }[] = [
+    { key: "game", label: "Game", defaultDir: "asc" },
+    { key: "year", label: "Year", defaultDir: "desc" },
+    { key: "status", label: "Status", defaultDir: "asc" },
+    { key: "dateStarted", label: "Date Started", defaultDir: "desc" },
+    { key: "dateFinished", label: "Date Finished", defaultDir: "desc" },
+    { key: "recentlyAdded", label: "Recently Added", defaultDir: "desc" },
+];
+
+const STATUS_RANK: Record<GameStatus, number> = Object.fromEntries(
+    STATUS_ORDER.map((s, i) => [s, i])
+) as Record<GameStatus, number>;
+
+function compareNullableTime(a: string | null, b: string | null, dir: SortDir) {
+    if (a === null && b === null) return 0;
+    if (a === null) return 1; // blanks always sink to the bottom
+    if (b === null) return -1;
+    const diff = new Date(a).getTime() - new Date(b).getTime();
+    return dir === "asc" ? diff : -diff;
+}
+
+export function compareLibraryRows<T extends SortableLibraryRow>(a: T, b: T, key: LibrarySortKey, dir: SortDir): number {
+    switch (key) {
+        case "game":
+            return dir === "asc" ? a.title.localeCompare(b.title) : b.title.localeCompare(a.title);
+        case "year": {
+            if (a.year === null && b.year === null) return 0;
+            if (a.year === null) return 1;
+            if (b.year === null) return -1;
+            return dir === "asc" ? a.year - b.year : b.year - a.year;
+        }
+        case "status": {
+            const diff = STATUS_RANK[a.status] - STATUS_RANK[b.status];
+            return dir === "asc" ? diff : -diff;
+        }
+        case "dateStarted":
+            return compareNullableTime(a.dateStarted, b.dateStarted, dir);
+        case "dateFinished":
+            return compareNullableTime(a.dateFinished, b.dateFinished, dir);
+        case "recentlyAdded":
+            return compareNullableTime(a.createdAt, b.createdAt, dir);
+        default:
+            return 0;
+    }
+}

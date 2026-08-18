@@ -1,4 +1,3 @@
-"user client";
 import { createList } from "@/app/actions/lists";
 import Link from "next/link";
 
@@ -29,27 +28,7 @@ export default function addListForm(){
                         className="textarea"
                         rows={3}
                     />
-                </div> {/* Public or Private list */}
-                <fieldset> {/* Private or Public list */}
-                    <legend className="field-label">Visibility</legend>
-                    <div className="flex items-center gap-6">
-                        <label className="flex items-center gap-2 text-sm">
-                        <input
-                            type="radio"
-                            value={"true"}
-                            name="isPublic"
-                            required
-                        />
-                        Public</label>
-                        <label className="flex items-center gap-2 text-sm">
-                        <input
-                            type="radio"
-                            value={"false"}
-                            name="isPublic"
-                            />
-                        Private</label>
-                    </div>
-                </fieldset>
+                </div>
                 <button className="btn btn-primary">Create List</button>
             </form>
         </div>

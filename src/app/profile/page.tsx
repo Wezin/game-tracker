@@ -1,26 +1,45 @@
-import { getCurrentUser, requireCurrentUser } from "@/lib/currentUser";
+import { requireCurrentUser } from "@/lib/currentUser";
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
-import { GameStatus, ActivityType } from "@prisma/client";
 import { igdbResizeImageUrl } from "@/lib/igdb";
-import { title } from "process";
-import { includes } from "better-auth";
-import { act, Activity } from "react";
+import { STATUS_FG_VAR } from "@/components/StatusPill";
+import type { Activity, Game, GameStatus } from "@prisma/client";
+
+//Highlights the status word (in its status colour) and bolds the game name,
+//instead of one flat sentence - makes the feed scannable at a glance.
+function ActivityMessage({
+    entry,
+    userName,
+}: {
+    entry: Pick<Activity, "type" | "status"> & { game: Pick<Game, "title"> };
+    userName: string | null;
+}) {
+    const gameName = <strong>{entry.game.title}</strong>;
+
+    if (entry.type === "LIBRARY_ADD") {
+        return <>{userName} has added {gameName} to their library</>;
+    }
+
+    const statusWord = (label: string) => (
+        <span style={{ color: STATUS_FG_VAR[entry.status], fontWeight: 600 }}>{label}</span>
+    );
+
+    switch (entry.status as GameStatus) {
+        case "COMPLETED":
+            return <>{userName} has {statusWord("finished")} {gameName}</>;
+        case "PLATINUMED":
+            return <>{userName} has {statusWord("platinumed")} {gameName}</>;
+        case "PLAYING":
+            return <>{userName} has started {statusWord("playing")} {gameName}</>;
+        case "BACKLOG":
+            return <>{userName} has placed {gameName} in their {statusWord("backlog")}</>;
+    }
+}
 
 export default async function ProfilePage() {
 
-
-  const user = await getCurrentUser();
-    if (!user) {
-        return (
-            <div className="page">
-                <h1 className="page-title">My Profile</h1>
-                <p className="page-subtitle">
-                    <Link href="/sign-in" className="btn-text">Sign in</Link> to customize your profile
-                </p>
-            </div>
-        );
-    }
+  //Account-specific page - send signed-out visitors to sign-in.
+  const user = await requireCurrentUser();
 
 
   const userGames = await prisma.userGame.findMany({
@@ -70,9 +89,9 @@ export default async function ProfilePage() {
   let gamePlayingCount = 0;
   let backlogGamesCount = 0;
   let playedGamesCount = 0;
-  userGames.map((f) => String(f.status) === "FINISHED" ? playedGamesCount++ : null );
-  userGames.map((f) => String(f.status) === "BACKLOG" ? backlogGamesCount++ : null );
-  userGames.map((f) => String(f.status) === "PLAYING" ? gamePlayingCount++ : null );
+  userGames.map((f) => (f.status === "COMPLETED" || f.status === "PLATINUMED") ? playedGamesCount++ : null );
+  userGames.map((f) => f.status === "BACKLOG" ? backlogGamesCount++ : null );
+  userGames.map((f) => f.status === "PLAYING" ? gamePlayingCount++ : null );
 
   //Activity details
   const activtyList = await prisma.activity.findMany({
@@ -87,14 +106,6 @@ export default async function ProfilePage() {
     }
   });
 
-  //Number of activities
-
-  const ACTIVITY_TYPE = {
-    FINISHED: `${user.name} has finished {{gameName}}`,
-    PLAYING: `${user.name} has started playing {{gameName}}`,
-    BACKLOG: `${user.name} has placed {{gameName}} in their backlog`,
-    DROPPED: `gotta remove this ngl`,
-  } as const;
 
 
 
@@ -160,7 +171,7 @@ export default async function ProfilePage() {
                       <div className="mt-1 flex flex-wrap gap-4">
                         {displaySlots.map((fav, i) => {
 
-                          const coverBig = fav?.game.coverUrl ? igdbResizeImageUrl(fav.game.coverUrl, "t_cover_big") : null;
+                          const coverBig = fav?.game.coverUrl ? igdbResizeImageUrl(fav.game.coverUrl, "t_cover_big_2x") : null;
 
                           return (
                               <div key={fav?.id ?? `empty-${i}`}> {/* stable key for react */}
@@ -229,7 +240,7 @@ export default async function ProfilePage() {
                                                       {Array.from({ length: 4}).map((_, i) => {
                                                           const item = p?.list.items[i];
                                                           const rawCover = item?.game?.coverUrl ?? null;
-                                                          const cover = rawCover ? igdbResizeImageUrl(rawCover, "t_cover_big") : null;
+                                                          const cover = rawCover ? igdbResizeImageUrl(rawCover, "t_cover_big_2x") : null;
 
                                                           return (
                                                               <div key={i} className="aspect-square overflow-hidden rounded-lg" style={{ background: "var(--surface-2)", border: "1px solid var(--border)" }}>
@@ -256,9 +267,6 @@ export default async function ProfilePage() {
                                                 <div className="text-lg font-semibold">
                                                     {p?.list._count.items}
                                                 </div>
-                                                <div className="badge badge-solid">
-                                                    {p?.list.isPublic ? "Public" : "Private"}
-                                                </div>
                                             </div>
                                               {/*Dates*/}
                                               {/* <div className="mt-auto space-y-1 text-xs text-gray-500">
@@ -283,27 +291,16 @@ export default async function ProfilePage() {
                 <div className="mt-3 space-y-3">
                   {activtyList.length === 0 ? (
                     <p className="text-sm" style={{ color: "var(--muted-2)" }}>No recent activity</p>
-                  ) : activtyList.map((entry) => {
-
-                    //Store to eventual replace gameName
-                    const template = ACTIVITY_TYPE[entry.status]
-
-                    //const activ = activtyList.find((a) => a);
-                    const activityMessage = entry.type === "LIBRARY_ADD"
-                      ? `${user.name} has added ${entry.game.title} to thier Library`
-                      : template.replace("{{gameName}}", entry.game.title);
-
-                    return (
+                  ) : activtyList.map((entry) => (
                       <Link
                         key={entry.id}
                         className="card block p-3 text-sm transition-colors duration-200"
                         href={`/games/${entry.game.igdbId}`}
                         style={{ color: "var(--muted)" }}
                       >
-                          {activityMessage}
+                          <ActivityMessage entry={entry} userName={user.name} />
                       </Link>
-                    )
-                  })
+                    ))
                   }
 
                 </div>

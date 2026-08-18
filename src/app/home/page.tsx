@@ -1,9 +1,5 @@
-//Make home page later
 import Link from "next/link";
-import { getCurrentUser, requireCurrentUser } from "@/lib/currentUser";
 import { getManyGameByIgdbId, igdbResizeImageUrl } from "@/lib/igdb";
-import { getCryptoKey } from "better-auth/crypto";
-
 
 export default async function HomePage() {
     
@@ -35,21 +31,21 @@ export default async function HomePage() {
     return (
         <div className="page">
             <div className="text-center"> {/* Headers */}
-                <h1 className="text-4xl sm:text-5xl font-bold tracking-tight">Welcome To Your Own Personal Game's Library</h1>
-                <p className="mt-3 text-sm" style={{ color: "var(--muted)" }}>A place to give life to your games library</p>
+                <h1 className="text-4xl sm:text-5xl font-bold tracking-tight">Your personal game library</h1>
+                <p className="mt-3 text-sm" style={{ color: "var(--muted)" }}>Bring your game library to life.</p>
             </div>
 
             <div className="mt-14 grid grid-cols-1 gap-5 sm:grid-cols-3"> {/* info blocks */}
                 <Link className="card card-hover flex flex-col gap-2 p-6" href={"/library"}> {/* Library  Pitch */}
-                    <h2 className="font-semibold">Games Library</h2>
+                    <h2 className="font-semibold">Game Library</h2>
                     <p className="text-sm" style={{ color: "var(--muted)" }}>
-                        Build your own gaming library with a selection of over 900+ games.
+                        Search for games and build a library of what you&apos;re playing, finished, and want to play next.
                     </p>
                 </Link>
                 <Link className="card card-hover flex flex-col gap-2 p-6" href={"/lists"}> {/* Lists  Pitch */}
                     <h2 className="font-semibold">Custom Lists</h2>
                     <p className="text-sm" style={{ color: "var(--muted)" }}>
-                        Create custom lists to organize, track and catagorize your games however you see fit.
+                        Create custom lists to organize and categorize your games however you see fit.
                     </p>
                 </Link>
                 <Link className="card card-hover flex flex-col gap-2 p-6" href={"/profile"}> {/* Profile Pitch */}
@@ -71,7 +67,7 @@ export default async function HomePage() {
                 ) : (
                     <div className="mt-6 grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-4">
                         {games.map((g) => {
-                            const coverBig = g.coverUrl ? igdbResizeImageUrl(g.coverUrl, "t_cover_big") : null;
+                            const coverBig = g.coverUrl ? igdbResizeImageUrl(g.coverUrl, "t_cover_big_2x") : null;
 
 
                         return (

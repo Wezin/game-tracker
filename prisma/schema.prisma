@@ -17,8 +17,8 @@ datasource db {
 enum GameStatus {
   BACKLOG
   PLAYING
-  FINISHED
-  DROPPED
+  COMPLETED
+  PLATINUMED
 }
 
 //User database table
@@ -127,6 +127,8 @@ model UserGame {
   platform String? //optional platform specification string
   hoursPlayed Int @default(0) // Number of hours played (default to 0)
   progressPct Int @default(0) //Progress percentage (default to 0)
+  dateStarted DateTime? //when the user started playing (optional, user-editable)
+  dateFinished DateTime? //when the user finished/platinumed (optional, user-editable - never auto-set)
 
   user User @relation(fields: [userId], references: [id]) //Defines relation + FK details to User
   game Game @relation(fields: [gameId], references: [id], onDelete: Cascade) //Defines relation + FK details to Game
@@ -144,7 +146,8 @@ model List {
   userId String //User who owns the list
   name String //Name of the list
   descirption String? //optional description for the list
-  isPublic Boolean //Ability to set list public or not
+  isPublic Boolean //Ability to set list public or not (unused for now - single-user app)
+  position Int @default(0) //User-controlled display order among their own lists (drag to reorder)
   createdAt DateTime @default(now()) //When the list was created
   updatedAt DateTime @updatedAt //Time it was updatedAt
 

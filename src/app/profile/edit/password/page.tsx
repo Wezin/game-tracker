@@ -1,9 +1,21 @@
-import { changePassword } from "@/app/actions/profile";
 import { requireCurrentUser } from "@/lib/currentUser";
+import { Alert } from "@/components/Alert";
+import { ChangePasswordForm } from "./ChangePasswordForm";
 
-export default async function editProfilePage(){
+const ERROR_MESSAGES: Record<string, string> = {
+    missing_current_password: "Enter your current password.",
+    password_too_short: "New password must be at least 12 characters.",
+    password_mismatch: "New passwords don't match.",
+    same_password: "New password must be different from your current password.",
+    change_password_failed: "Your current password is incorrect.",
+};
 
-    const user = await requireCurrentUser();
+export default async function EditPasswordPage(
+    { searchParams }: { searchParams: Promise<{ error?: string; success?: string }> }
+){
+    await requireCurrentUser();
+    const { error, success } = await searchParams;
+    const errorMessage = error ? (ERROR_MESSAGES[error] ?? "Something went wrong. Please try again.") : null;
 
     return(
         <div className="page max-w-md">
@@ -11,28 +23,20 @@ export default async function editProfilePage(){
                 <h1 className="page-title">Change Password</h1>
 
             </div>
-            <form action={changePassword} className="card mt-6 space-y-5 p-6">
-                {/* Add ability to change avatar, favourite games and others later */}
-                <div>
-                    <label className="field-label">Current Password</label>
-                    <input
-                        type="password"
-                        name="oldPassword"
-                        className="input"
-                    />
-                </div>
-                <div>
-                    <label className="field-label">New Password</label>
-                    <input
-                        type="password"
-                        name="newPassword"
-                        className="input"
-                    />
-                </div>
-                <button type="submit" className="btn btn-primary">Submit</button>
-            </form>
 
+            {success && (
+                <div className="mt-4">
+                    <Alert kind="success">Your password has been updated.</Alert>
+                </div>
+            )}
 
+            {errorMessage && (
+                <div className="mt-4">
+                    <Alert kind="error">{errorMessage}</Alert>
+                </div>
+            )}
+
+            <ChangePasswordForm />
         </div>
 
     )

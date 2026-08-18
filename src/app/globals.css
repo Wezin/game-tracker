@@ -11,6 +11,16 @@
   --border-strong: rgba(10, 10, 10, 0.22);
   --ring: rgba(10, 10, 10, 0.5);
   --overlay: rgba(255, 255, 255, 0.7);
+
+  /* Status pill colours - light/pastel per status, dark readable text */
+  --status-backlog-bg: #fde3e3;
+  --status-backlog-fg: #b3261e;
+  --status-playing-bg: #fde3c8;
+  --status-playing-fg: #b5560a;
+  --status-completed-bg: #d9f2e0;
+  --status-completed-fg: #1c7a3d;
+  --status-platinumed-bg: #dbe8fd;
+  --status-platinumed-fg: #1d54b3;
 }
 
 @theme inline {
@@ -32,6 +42,15 @@
     --border-strong: rgba(255, 255, 255, 0.24);
     --ring: rgba(255, 255, 255, 0.6);
     --overlay: rgba(6, 6, 6, 0.7);
+
+    --status-backlog-bg: rgba(248, 113, 113, 0.16);
+    --status-backlog-fg: #f6a3a3;
+    --status-playing-bg: rgba(251, 146, 60, 0.16);
+    --status-playing-fg: #fbb872;
+    --status-completed-bg: rgba(74, 222, 128, 0.16);
+    --status-completed-fg: #7ee0a0;
+    --status-platinumed-bg: rgba(96, 165, 250, 0.16);
+    --status-platinumed-fg: #8fbdfa;
   }
 }
 
@@ -253,7 +272,9 @@ body {
 
   /* ---- Media ---- */
   .cover {
-    @apply relative aspect-[3/4] w-full overflow-hidden rounded-xl;
+    /* IGDB cover art is ~2:3 (standard box art), not 3:4 - matching it keeps
+       object-cover from cropping more of the art than it needs to. */
+    @apply relative aspect-[2/3] w-full overflow-hidden rounded-xl;
     background: var(--surface-2);
   }
 
@@ -269,5 +290,191 @@ body {
     @apply flex flex-col items-center justify-center gap-2 rounded-2xl px-6 py-16 text-center text-sm;
     border: 1px dashed var(--border-strong);
     color: var(--muted);
+  }
+
+  /* ---- Status pills (the app's one deliberate spot of colour) ---- */
+  .status-pill {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold whitespace-nowrap;
+    border: 1px solid transparent;
+  }
+
+  .status-backlog {
+    background: var(--status-backlog-bg);
+    color: var(--status-backlog-fg);
+  }
+  .status-playing {
+    background: var(--status-playing-bg);
+    color: var(--status-playing-fg);
+  }
+  .status-completed {
+    background: var(--status-completed-bg);
+    color: var(--status-completed-fg);
+  }
+  .status-platinumed {
+    background: var(--status-platinumed-bg);
+    color: var(--status-platinumed-fg);
+  }
+
+  /* Solid, theme-independent variant for the library grid's cover overlay -
+     the normal translucent dark-mode pill colours are meant to sit on the
+     app's own surface, and nearly disappear over a busy/dark cover image. */
+  .status-pill-solid {
+    @apply font-bold shadow-md;
+    border-color: rgba(0, 0, 0, 0.18);
+  }
+  .status-pill-solid.status-backlog {
+    background: #fca5a5;
+    color: #7f1d1d;
+  }
+  .status-pill-solid.status-playing {
+    background: #fdba74;
+    color: #7c2d12;
+  }
+  .status-pill-solid.status-completed {
+    background: #86efac;
+    color: #14532d;
+  }
+  .status-pill-solid.status-platinumed {
+    background: #93c5fd;
+    color: #1e3a8a;
+  }
+
+  /* Circle shape/position for StatusBadge - pairs with .status-pill-solid for
+     colour (border-color/shadow/font-weight come from there too). Deliberately
+     not built on .status-pill, whose horizontal pill padding doesn't apply here. */
+  .status-badge-circle {
+    @apply absolute top-2 right-2 z-10 flex h-9 w-9 items-center justify-center rounded-full text-base leading-none;
+    border-width: 1.5px;
+    border-style: solid;
+  }
+
+  /* A trigger button styled to look like the pill it represents, for the custom
+     status dropdown (native <select> option styling can't be themed consistently
+     across browsers, so this opens a small on-brand menu instead). Combine with
+     .status-pill in the className (applied together, not nested via @apply). */
+  .status-trigger {
+    @apply cursor-pointer border-0 outline-none transition-opacity duration-150;
+  }
+  .status-trigger:hover {
+    opacity: 0.85;
+  }
+  .status-trigger:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .status-trigger:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+  .status-trigger-caret {
+    @apply text-[9px] leading-none;
+    opacity: 0.7;
+  }
+
+  .status-menu {
+    @apply absolute left-0 top-full z-20 mt-1.5 w-40 space-y-1 rounded-xl p-1.5 shadow-lg;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+  }
+
+  .status-menu-item {
+    @apply w-full cursor-pointer justify-start border-0 transition-transform duration-100;
+  }
+  .status-menu-item:hover {
+    transform: scale(1.03);
+  }
+  .status-menu-item[data-selected="true"] {
+    outline: 2px solid var(--foreground);
+    outline-offset: 1px;
+  }
+
+  /* ---- Library table ---- */
+  .lib-table-wrap {
+    @apply w-full overflow-auto rounded-2xl;
+    max-height: 70vh;
+    border: 1px solid var(--border);
+  }
+
+  .lib-table {
+    @apply w-full border-collapse text-sm;
+    min-width: 640px;
+  }
+
+  .lib-table thead {
+    @apply sticky top-0 z-10;
+    background: var(--surface);
+  }
+
+  .lib-table th {
+    @apply px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+
+  .lib-table-sort-btn {
+    @apply inline-flex cursor-pointer items-center gap-1 select-none transition-colors duration-150;
+    color: var(--muted);
+  }
+  .lib-table-sort-btn:hover {
+    color: var(--foreground);
+  }
+  .lib-table-sort-btn[data-active="true"] {
+    color: var(--foreground);
+  }
+
+  .lib-table-sort-arrow {
+    @apply text-[10px] leading-none;
+    opacity: 0.5;
+  }
+  .lib-table-sort-btn[data-active="true"] .lib-table-sort-arrow {
+    opacity: 1;
+  }
+
+  .lib-table td {
+    @apply px-4 py-3 align-middle;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .lib-table tbody tr {
+    transition: background-color 0.15s ease-out;
+  }
+  .lib-table tbody tr:hover {
+    background: var(--surface-2);
+  }
+  .lib-table tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  .lib-table-title {
+    @apply font-medium transition-colors duration-150;
+    color: var(--foreground);
+  }
+  .lib-table-title:hover {
+    text-decoration: underline;
+  }
+
+  .date-cell-input {
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--foreground);
+    @apply rounded-lg px-2 py-1.5 text-sm transition-all duration-150 outline-none;
+    color-scheme: light dark;
+  }
+  .date-cell-input:hover {
+    border-color: var(--border-strong);
+  }
+  .date-cell-input:focus {
+    border-color: var(--foreground);
+    box-shadow: 0 0 0 3px var(--border);
+  }
+
+  .lib-table-remove-btn {
+    color: var(--muted);
+    transition: color 0.15s ease-out, background-color 0.15s ease-out;
+  }
+  .lib-table-remove-btn:hover {
+    color: var(--status-backlog-fg);
+    background: var(--surface-2);
   }
 }

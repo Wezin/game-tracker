@@ -4,8 +4,7 @@ import BackButton from "../BackButton";
 import { getGameByIgdbId, igdbResizeImageUrl } from "@/lib/igdb";
 import { addGameToLibrary, deleteGameFromLibrary } from "@/app/actions/library";
 import { GameStatus } from "@prisma/client";
-import { getCurrentUser, requireCurrentUser } from "@/lib/currentUser";
-import Link from "next/link";
+import { getCurrentUser } from "@/lib/currentUser";
 
 
 export default async function GamePage(
@@ -88,10 +87,6 @@ export default async function GamePage(
                         )}
 
                         <div className="flex-1 space-y-4">
-                            <div className="text-xs" style={{ color: "var(--muted-2)" }}> {/* Temp section for game id */}
-                                Game (IGDB) ID: {igdbId}
-                            </div>
-
                             <div>{/* Game Description section */}
                                 <div className="field-label">Description</div> {/* Game Description section */}
                                 <div className="text-sm leading-relaxed" style={{ color: "var(--muted)" }}>{game.description ?? "No description yet"}</div>
@@ -127,6 +122,14 @@ export default async function GamePage(
                         <button
                             type="submit"
                             name="status"
+                            value={"BACKLOG"}
+                            className={statusButtonColours(GameStatus.BACKLOG, statusInLibrary)}
+                            >Backlogged
+                        </button>
+
+                        <button
+                            type="submit"
+                            name="status"
                             value={"PLAYING"}
                             className={statusButtonColours(GameStatus.PLAYING, statusInLibrary)}
                             >Playing
@@ -135,17 +138,17 @@ export default async function GamePage(
                         <button
                             type="submit"
                             name="status"
-                            value={"FINISHED"}
-                            className={statusButtonColours(GameStatus.FINISHED, statusInLibrary)}
-                            >Finished
+                            value={"COMPLETED"}
+                            className={statusButtonColours(GameStatus.COMPLETED, statusInLibrary)}
+                            >Completed
                         </button>
 
                         <button
                             type="submit"
                             name="status"
-                            value={"BACKLOG"}
-                            className={statusButtonColours(GameStatus.BACKLOG, statusInLibrary)}
-                            >Backlog
+                            value={"PLATINUMED"}
+                            className={statusButtonColours(GameStatus.PLATINUMED, statusInLibrary)}
+                            >Platinumed
                         </button>
 
                     </form>

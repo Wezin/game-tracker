@@ -1,7 +1,6 @@
 import { editAccount } from "@/app/actions/profile";
 import { requireCurrentUser } from "@/lib/currentUser";
 import { prisma } from "@/lib/prisma";
-import { error } from "console";
 import Link from "next/link";
 
 export default async function editProfilePage(

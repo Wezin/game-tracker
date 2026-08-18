@@ -1,48 +1,77 @@
 "use server";
 
 import { auth } from "@/lib/auth"; //For better auth authentification functions
-import { APIError } from "better-auth";
-import { headers } from "next/headers"; //
-import { redirect } from "next/navigation"; //redirects
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
+import { mapAuthError } from "@/lib/authErrors";
+import { getSafeRedirect } from "@/lib/safeRedirect";
+import { MIN_PASSWORD_LENGTH, isCommonPassword } from "@/lib/passwordPolicy";
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export type SignUpState = {
+    error: string | null;
+    values: { name: string; email: string };
+};
+
+export type SignInState = {
+    error: string | null;
+    values: { email: string };
+};
 
 //Sign up
-export async function signUpAction(formData: FormData){
-    const email = String(formData.get("email") ?? "").trim();
-    const password = String(formData.get("password") ?? "");
+export async function signUpAction(_prevState: SignUpState, formData: FormData): Promise<SignUpState> {
     const name = String(formData.get("name") ?? "").trim();
+    const email = String(formData.get("email") ?? "").trim().toLowerCase();
+    const password = String(formData.get("password") ?? "");
+    const confirmPassword = String(formData.get("confirmPassword") ?? "");
+    const next = String(formData.get("next") ?? "");
+    const values = { name, email };
 
-    if(!name || !password || !email) redirect("/sign-up?error-missing_fields");
-
-    try { //create user
-        await auth.api.signUpEmail({
-            body: {email, password, name},
-        });
-        console.log("Made proper account");
-    } catch { //if creating user causes error
-        console.log("unknown signup error");
-        redirect("/sign-up?error-signup_failed");
+    if (!name) return { error: "Enter your name.", values };
+    if (!email || !EMAIL_RE.test(email)) return { error: "Enter a valid email address.", values };
+    if (!password) return { error: "Enter a password.", values };
+    if (password.length < MIN_PASSWORD_LENGTH) {
+        return { error: `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`, values };
     }
-    redirect("/home"); //send to library page is signup works
+    if (password !== confirmPassword) return { error: "Passwords don't match.", values };
+    if (isCommonPassword(password)) {
+        return { error: "That password is too common. Please choose a different one.", values };
+    }
+
+    try {
+        //No email verification configured, so this signs the user in immediately (Better Auth's autoSignIn default).
+        await auth.api.signUpEmail({
+            body: { email, password, name },
+            headers: await headers(),
+        });
+    } catch (err) {
+        return { error: mapAuthError(err).message, values };
+    }
+
+    redirect(getSafeRedirect(next));
 }
 
 //Sign in
-export async function signInAction(formData: FormData){
-    const email = String(formData.get("email") ?? "").trim();
+export async function signInAction(_prevState: SignInState, formData: FormData): Promise<SignInState> {
+    const email = String(formData.get("email") ?? "").trim().toLowerCase();
     const password = String(formData.get("password") ?? "");
+    const next = String(formData.get("next") ?? "");
+    const values = { email };
 
-    try{ //user sign in
+    if (!email || !EMAIL_RE.test(email)) return { error: "Enter a valid email address.", values };
+    if (!password) return { error: "Enter your password.", values };
+
+    try {
         await auth.api.signInEmail({
-            body: {email, password},
+            body: { email, password },
             headers: await headers(),
         });
-
-        console.log("Succ signin");
-    } catch { //if sign in error
-        console.log("inproper signin");
-        redirect("/sign-up?error-signup_failed"); //signup error path
+    } catch (err) {
+        return { error: mapAuthError(err).message, values };
     }
-    redirect("/home"); //send to library page is signup works
+
+    redirect(getSafeRedirect(next));
 }
 
 //Sign out

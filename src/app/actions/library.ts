@@ -3,13 +3,8 @@
 import { prisma } from "@/lib/prisma"; //import Prisma client so we can talk to Postgres
 import { GameStatus, ActivityType } from "@prisma/client"; //import statuses from db
 import { redirect } from "next/navigation"; // Redirects the uiser to another page after certain action finishes
-import { getCurrentUser, requireCurrentUser } from "@/lib/currentUser";
+import { requireCurrentUser } from "@/lib/currentUser";
 import { getGameByIgdbId } from "@/lib/igdb";
-import { statusCodes } from "better-auth";
-
-type AddGameState = {ok: boolean; error: string | null}; //Defines the state your form receives back from the actions
-
-//Check if user is signed in 
 
 //Add game to library
 export async function addGameToLibrary(formData: FormData){
@@ -20,7 +15,7 @@ export async function addGameToLibrary(formData: FormData){
     //Error check
     if(!strIgdbId ) throw new Error("Invalid id");
     if(!(strGameStatus in GameStatus)) throw new Error("Invalid game status");
-    
+
 
     //get user
     const user = await requireCurrentUser();
@@ -29,8 +24,7 @@ export async function addGameToLibrary(formData: FormData){
     const igdbId = Number(strIgdbId);
 
     //Assign status
-    const status: GameStatus = (GameStatus as any)[strGameStatus];
-    //const activityChangeType: ActivityType = (ActivityType as any);
+    const status: GameStatus = GameStatus[strGameStatus as keyof typeof GameStatus];
 
     //Chekc if game is in db
     const game = await prisma.game.findUnique({
@@ -103,45 +97,120 @@ export async function addGameToLibrary(formData: FormData){
 }
 
 
-//Update userGame
+//Non-redirecting add, used by the header search + games/search quick-add buttons.
+//Unlike addGameToLibrary, an existing library entry is left untouched (status is
+//not overwritten) - the caller shows "Already in library" instead of re-adding.
+export async function quickAddGameToLibrary(igdbId: number, statusInput: string) {
+    if (!Number.isFinite(igdbId)) throw new Error("Invalid id");
+    if (!(statusInput in GameStatus)) throw new Error("Invalid game status");
 
-export async function updateUserGame(formData: FormData) {
-    //Get form data
-    const id = String(formData.get("userGameId") || "").trim();
-    const rawStatus = String(formData.get("status") || "BACKLOG").trim();
-    const hoursPlayed = Number(String(formData.get("hoursPlayed") || "0").trim());
-    const progressPct = Number(String(formData.get("progressPct") || "0").trim());
-    const status: GameStatus = //set status variable to Gamestatus
-        rawStatus in GameStatus //if rawstatus variable is in GameStatus table
-        ? (GameStatus as any)[rawStatus] //Take element in game status that matches rawstatus(key)
-        : GameStatus.BACKLOG; 
+    const user = await requireCurrentUser();
+    const status: GameStatus = GameStatus[statusInput as keyof typeof GameStatus];
 
-    //Check if inputs are valid
-    if(!id){
-        throw new Error("Missing userGameId");
+    let ensuredGame = await prisma.game.findUnique({ where: { igdbId } });
+
+    if (!ensuredGame) {
+        const igdbGame = await getGameByIgdbId(igdbId);
+        if (!igdbGame) throw new Error("Igdb game not found");
+
+        ensuredGame = await prisma.game.create({
+            data: {
+                igdbId,
+                title: igdbGame.title,
+                coverUrl: igdbGame.coverUrl ?? null,
+                description: igdbGame.description ?? null,
+                releaseDate: igdbGame.releaseDate ?? null,
+                developer: igdbGame.developer ?? null,
+            },
+        });
     }
-    if(!Number.isFinite(hoursPlayed) || hoursPlayed < 0){
-        throw new Error("Invalid hoursPlayed Number")
+
+    const existing = await prisma.userGame.findUnique({
+        where: { userId_gameId: { userId: user.id, gameId: ensuredGame.id } },
+    });
+
+    if (existing) {
+        return { ok: true as const, alreadyInLibrary: true as const };
     }
-    if(!Number.isFinite(progressPct) || progressPct > 100 || progressPct < 0){
-        
-        throw new Error("Invalid progressPct Number")
-    }
+
+    await prisma.userGame.create({
+        data: { userId: user.id, gameId: ensuredGame.id, status },
+    });
+
+    await prisma.activity.create({
+        data: { userId: user.id, gameId: ensuredGame.id, type: "LIBRARY_ADD", status },
+    });
+
+    return { ok: true as const, alreadyInLibrary: false as const };
+}
+
+//Non-redirecting status update for the library table's inline StatusSelect.
+//Only touches `status` - dates are updated separately via updateUserGameDates so
+//the "set a finished date?" prompt can run as its own follow-up step.
+export async function updateUserGameStatus(userGameId: string, statusInput: string) {
+    if (!userGameId) throw new Error("Missing userGameId");
+    if (!(statusInput in GameStatus)) throw new Error("Invalid game status");
+
+    const user = await requireCurrentUser();
+    const status: GameStatus = GameStatus[statusInput as keyof typeof GameStatus];
+
+    const result = await prisma.userGame.updateMany({
+        where: { id: userGameId, userId: user.id },
+        data: { status },
+    });
+    if (result.count === 0) throw new Error("Library entry not found");
+
+    await prisma.activity.create({
+        data: {
+            userId: user.id,
+            gameId: (await prisma.userGame.findUniqueOrThrow({ where: { id: userGameId } })).gameId,
+            type: "STATUS_CHANGE",
+            status,
+        },
+    });
+
+    const updated = await prisma.userGame.findUniqueOrThrow({ where: { id: userGameId } });
+    return {
+        status: updated.status,
+        dateStarted: updated.dateStarted ? updated.dateStarted.toISOString() : null,
+        dateFinished: updated.dateFinished ? updated.dateFinished.toISOString() : null,
+    };
+}
+
+//Non-redirecting date edit for the library table's inline date cells.
+//`value` is a "YYYY-MM-DD" string from a native <input type="date">, or null to clear.
+export async function updateUserGameDates(
+    userGameId: string,
+    field: "dateStarted" | "dateFinished",
+    value: string | null
+) {
+    if (!userGameId) throw new Error("Missing userGameId");
+    if (field !== "dateStarted" && field !== "dateFinished") throw new Error("Invalid field");
 
     const user = await requireCurrentUser();
 
+    //Interpret the plain date as UTC noon so the stored day never shifts across timezones.
+    const parsed = value ? new Date(`${value}T12:00:00.000Z`) : null;
+    if (value && Number.isNaN(parsed?.getTime())) throw new Error("Invalid date");
 
-    //Update fields
-    const result = await prisma.userGame.updateMany({ //Update many instances of userGame
-        where: {id, userId: user.id}, //Update specifc to this ID
-        data: { status, hoursPlayed, progressPct }, //Update the following fields
+    const result = await prisma.userGame.updateMany({
+        where: { id: userGameId, userId: user.id },
+        data: { [field]: parsed },
     });
+    if (result.count === 0) throw new Error("Library entry not found");
 
-    if (result.count === 0){ //if not rows were updated, ERROR
-        throw new  Error("Library entry not found")
-    }
+    return { [field]: parsed ? parsed.toISOString() : null };
+}
 
-    redirect("/library"); //send the user back to the librarby page after inserting
+//Non-redirecting removal for the library table's inline minus button.
+export async function removeUserGameFromLibrary(userGameId: string) {
+    if (!userGameId) throw new Error("Missing userGameId");
+    const user = await requireCurrentUser();
+
+    const result = await prisma.userGame.deleteMany({
+        where: { id: userGameId, userId: user.id },
+    });
+    if (result.count === 0) throw new Error("Library entry not found");
 }
 
 //delete game from library function later

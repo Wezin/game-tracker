@@ -35,7 +35,7 @@ export default async function AddGameToListPage(
     return (
         <div className="page">
             <div className="page-header"> {/* Header */}
-                <h1 className="page-title">Add Games To "{list?.name}"</h1>
+                <h1 className="page-title">Add Games To &quot;{list?.name}&quot;</h1>
                 <Link className="btn-text" href={`/lists/${listId}`}>Done</Link>
             </div>
                 {/* If not games, display the following */}
@@ -45,7 +45,7 @@ export default async function AddGameToListPage(
                         <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-7 gap-4">
                             { library.map((entry) => {
                                 const alreadyInList = gameIdsInlist.has(entry.gameId);
-                                const cover = entry.game.coverUrl ? igdbResizeImageUrl(entry.game.coverUrl, "t_cover_big") : null;
+                                const cover = entry.game.coverUrl ? igdbResizeImageUrl(entry.game.coverUrl, "t_cover_big_2x") : null;
 
                                 return (  //loop through eahc library entry
                                 <div key={entry.id}> {/* Each entry section */}

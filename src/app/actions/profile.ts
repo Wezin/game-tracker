@@ -5,15 +5,12 @@ import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { requireCurrentUser } from "@/lib/currentUser";
 import { headers } from "next/headers";
+import { MIN_PASSWORD_LENGTH } from "@/lib/passwordPolicy";
 
 export async function editAccount(formData: FormData){
     const newName = String(formData.get("newName") || "").trim();
     const bio = String(formData.get("bio") || "").trim();
-    const gameId = String(formData.get("gameId") || "").trim();
-    const listId = String(formData.get("listId") || "").trim();
-    const rawPosition = String(formData.get("position") || "").trim();
-    
-    
+
     //Get user
     const user = await requireCurrentUser();
 
@@ -114,15 +111,25 @@ export async function editAccount(formData: FormData){
 export async function changePassword(formData: FormData){
     const oldPassword = String(formData.get("oldPassword") || "").trim();
     const newPassword = String(formData.get("newPassword") || "").trim();
+    const confirmNewPassword = String(formData.get("confirmNewPassword") || "").trim();
 
-    const user = await requireCurrentUser();
+    await requireCurrentUser(); //enforce sign-in; better-auth resolves the user from the session cookie below
     const reqHeaders = await headers();
 
-    if(newPassword){
+    if(!oldPassword){ //old password requred for changing password
+        redirect("/profile/edit/password?error=missing_current_password");
+    }
+    if(!newPassword || newPassword.length < MIN_PASSWORD_LENGTH){
+        redirect("/profile/edit/password?error=password_too_short");
+    }
+    if(newPassword !== confirmNewPassword){
+        redirect("/profile/edit/password?error=password_mismatch");
+    }
+    if(newPassword === oldPassword){
+        redirect("/profile/edit/password?error=same_password");
+    }
 
-        if(!oldPassword){ //old password requred for changing password
-            redirect("/profile/edit?error=missing_current_password");
-        }
+    try {
         await auth.api.changePassword({
             headers: reqHeaders,
             body: {
@@ -130,7 +137,11 @@ export async function changePassword(formData: FormData){
                 currentPassword: oldPassword,
             }
         });
+    } catch {
+        //Wrong current password, etc - don't let this throw to the error boundary.
+        redirect("/profile/edit/password?error=change_password_failed");
     }
-    redirect("/profile");
+
+    redirect("/profile/edit/password?success=1");
 }
 
