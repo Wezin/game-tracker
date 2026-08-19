@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { quickAddGameToLibrary } from "@/app/actions/library";
 import { STATUS_ICON, STATUS_LABEL, STATUS_ORDER } from "./StatusPill";
+import type { LibraryRow } from "./LibraryTable";
 
 const OPTIONS = STATUS_ORDER.map((status) => ({
     status,
@@ -20,7 +21,10 @@ export function QuickAddButtons({
     igdbId: number;
     inLibrary: boolean;
     signedIn: boolean;
-    onAdded?: () => void;
+    //Passed the newly-created row (when one was actually created, not just
+    //"already in library") so callers can splice it into shared state - e.g.
+    //the unified workspace's Library rows - without a refetch.
+    onAdded?: (row: LibraryRow | null) => void;
 }) {
     const [pending, startTransition] = useTransition();
     const [addedLocally, setAddedLocally] = useState(false);
@@ -48,9 +52,9 @@ export function QuickAddButtons({
         setError(false);
         startTransition(async () => {
             try {
-                await quickAddGameToLibrary(igdbId, status);
+                const result = await quickAddGameToLibrary(igdbId, status);
                 setAddedLocally(true);
-                onAdded?.();
+                onAdded?.(result.row);
             } catch {
                 setError(true);
             } finally {

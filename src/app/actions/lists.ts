@@ -1,8 +1,11 @@
-"use server"; 
+"use server";
 
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import { requireCurrentUser } from "@/lib/currentUser";
+import { igdbResizeImageUrl } from "@/lib/igdb";
+import type { ListItemData } from "@/components/ListDetailEditor";
+import type { ListCardData } from "@/components/SortableLists";
 
 //Create custom list
 export async function createList(formData: FormData){
@@ -30,6 +33,29 @@ export async function createList(formData: FormData){
     redirect(`/lists/${newList.id}/add`);
 }
 
+//Non-redirecting sibling of createList, for the unified workspace's inline
+//"Create List" modal - same creation logic, returns the new card instead of
+//redirecting to the (now-inline) add-games flow.
+export async function createListInline(name: string, description: string): Promise<ListCardData> {
+    const trimmedName = name.trim();
+    if (!trimmedName) throw new Error("Invalid title");
+
+    const user = await requireCurrentUser();
+    const existingCount = await prisma.list.count({ where: { userId: user.id } });
+
+    const newList = await prisma.list.create({
+        data: {
+            userId: user.id,
+            name: trimmedName,
+            descirption: description.trim() || null,
+            isPublic: false,
+            position: existingCount,
+        },
+    });
+
+    return { id: newList.id, name: newList.name, itemCount: 0, covers: [] };
+}
+
 //Non-redirecting rename/re-describe, used by the list detail page's edit mode.
 export async function updateListDetails(listId: string, name: string, description: string) {
     const trimmedName = name.trim();
@@ -42,6 +68,48 @@ export async function updateListDetails(listId: string, name: string, descriptio
         data: { name: trimmedName, descirption: description.trim() || null },
     });
     if (result.count === 0) throw new Error("List not found");
+}
+
+//Shared by the standalone /lists/[listId] page and the unified workspace's
+//inline Lists tab - same query/shape, just returned instead of rendered.
+//Null means "not found or not yours".
+export async function getListDetail(listId: string) {
+    const user = await requireCurrentUser();
+
+    const list = await prisma.list.findFirst({
+        where: { id: listId, userId: user.id },
+        include: { items: { include: { game: true }, orderBy: [{ position: "asc" }, { createdAt: "asc" }] } },
+    });
+    if (!list) return null;
+
+    const gameIds = list.items.map((item) => item.gameId);
+    const userGames = gameIds.length === 0
+        ? []
+        : await prisma.userGame.findMany({
+            where: { userId: user.id, gameId: { in: gameIds } },
+            select: { gameId: true },
+        });
+    const gameIdsInLibrary = new Set(userGames.map((ug) => ug.gameId));
+
+    //Same rule as the standalone page: a game removed from the library drops
+    //out of view here too, instead of leaving a "not in your library" ghost slot.
+    const items: ListItemData[] = list.items
+        .filter((entry) => gameIdsInLibrary.has(entry.gameId))
+        .map((entry) => ({
+            id: entry.id,
+            gameId: entry.gameId,
+            igdbId: entry.game.igdbId,
+            title: entry.game.title,
+            coverUrl: entry.game.coverUrl ? igdbResizeImageUrl(entry.game.coverUrl, "t_cover_big_2x") : null,
+        }));
+
+    return {
+        id: list.id,
+        name: list.name,
+        description: list.descirption ?? "",
+        createdAtLabel: new Date(list.createdAt).toDateString(),
+        items,
+    };
 }
 
 //Persists a full drag-reordering of the user's own lists (recomputes every
@@ -126,6 +194,37 @@ export async function addGameToList(formData: FormData){
     redirect(`/lists/${listId}/add`); //After form is filled i dont need it to redirect anywhere for now
 }
 
+//Non-redirecting sibling of addGameToList, for the unified workspace's inline
+//"Add Game to List" modal. Returns the created item (joined with its game) so
+//the caller can patch both the open list's items and its summary card without
+//a refetch. Guards against the unique constraint instead of letting it throw.
+export async function addGameToListInline(listId: string, gameId: string): Promise<ListItemData> {
+    if (!listId || !gameId) throw new Error("Invalid listId or gameId");
+
+    const user = await requireCurrentUser();
+
+    const list = await prisma.list.findFirst({ where: { id: listId, userId: user.id } });
+    if (!list) throw new Error("List not found");
+
+    const existing = await prisma.listItem.findUnique({
+        where: { listId_gameId: { listId, gameId } },
+        include: { game: true },
+    });
+
+    const item = existing ?? await prisma.listItem.create({
+        data: { listId, gameId },
+        include: { game: true },
+    });
+
+    return {
+        id: item.id,
+        gameId: item.gameId,
+        igdbId: item.game.igdbId,
+        title: item.game.title,
+        coverUrl: item.game.coverUrl ? igdbResizeImageUrl(item.game.coverUrl, "t_cover_big_2x") : null,
+    };
+}
+
 //Non-redirecting removal (single or multi-select) for the list detail page's
 //edit mode - the old version redirected per click, which "force saved" and
 //interrupted any in-progress reordering. One or many gameIds at once.
@@ -182,4 +281,22 @@ export async function removeList(formData: FormData){
 
     redirect("/lists");
 
+}
+
+//Non-redirecting sibling of removeList, for the unified workspace (deleting a
+//list there shouldn't navigate away from the single-page app).
+export async function removeListInline(listId: string) {
+    if (!listId) throw new Error("Invalid listId");
+
+    const user = await requireCurrentUser();
+
+    const listToBeDeleted = await prisma.list.findFirst({
+        where: { id: listId, userId: user.id },
+    });
+    if (!listToBeDeleted) throw new Error("List not found");
+
+    await prisma.$transaction([
+        prisma.listItem.deleteMany({ where: { listId: listToBeDeleted.id } }),
+        prisma.list.deleteMany({ where: { id: listToBeDeleted.id, userId: user.id } }),
+    ]);
 }

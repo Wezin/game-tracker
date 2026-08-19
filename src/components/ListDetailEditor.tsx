@@ -1,8 +1,10 @@
 "use client";
 
-import { useRef, useState, useTransition, type FormEvent } from "react";
+import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
-import { updateListDetails, reorderListItems, removeGamesFromList } from "@/app/actions/lists";
+import { updateListDetails, reorderListItems, removeGamesFromList, addGameToListInline } from "@/app/actions/lists";
+import { AddGameToListModal } from "./AddGameToListModal";
+import type { LibraryRow } from "./LibraryTable";
 
 export type ListItemData = {
     id: string; // ListItem id
@@ -18,23 +20,48 @@ export function ListDetailEditor({
     initialDescription,
     createdAtLabel,
     initialItems,
+    onBack,
+    onOpenPreview,
+    libraryRows,
+    onSummaryChange,
 }: {
     listId: string;
     initialName: string;
     initialDescription: string;
     createdAtLabel: string;
     initialItems: ListItemData[];
+    //All optional: the standalone /lists/[id] page has none of these wired up
+    //and falls back to its original behaviour (page nav back, page nav to
+    //view a game, page nav to /lists/[id]/add).
+    onBack?: () => void;
+    onOpenPreview?: (igdbId: number) => void;
+    libraryRows?: LibraryRow[];
+    onSummaryChange?: (summary: { name: string; itemCount: number; covers: (string | null)[] }) => void;
 }) {
     const [editing, setEditing] = useState(false);
     const [name, setName] = useState(initialName);
     const [description, setDescription] = useState(initialDescription);
     const [items, setItems] = useState(initialItems);
     const [saving, setSaving] = useState(false);
+    const [showAddModal, setShowAddModal] = useState(false);
     const dragIndexRef = useRef<number | null>(null);
     const [, startTransition] = useTransition();
 
     const [selectMode, setSelectMode] = useState(false);
     const [selectedGameIds, setSelectedGameIds] = useState<Set<string>>(new Set());
+
+    //Lets the unified workspace keep its Lists-tab summary card (name/count/
+    //covers) in sync with whatever happens in here, without lifting `items`
+    //itself out - reorders, add, remove, and rename all flow through this one
+    //effect instead of needing a bespoke callback at every call site.
+    useEffect(() => {
+        onSummaryChange?.({
+            name,
+            itemCount: items.length,
+            covers: items.slice(0, 4).map((i) => i.coverUrl),
+        });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [name, items]);
 
     function handleDragStart(index: number) {
         dragIndexRef.current = index;
@@ -102,6 +129,11 @@ export function ListDetailEditor({
         });
     }
 
+    async function handleAddGame(row: LibraryRow) {
+        const item = await addGameToListInline(listId, row.gameId);
+        setItems((prev) => (prev.some((i) => i.gameId === item.gameId) ? prev : [...prev, item]));
+    }
+
     return (
         <div>
             <div className="page-header">
@@ -159,7 +191,11 @@ export function ListDetailEditor({
                     )}
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
-                    <Link className="btn-text" href="/lists">← Your Lists</Link>
+                    {onBack ? (
+                        <button type="button" className="btn-text" onClick={onBack}>← Your Lists</button>
+                    ) : (
+                        <Link className="btn-text" href="/lists">← Your Lists</Link>
+                    )}
                     {!editing && (
                         <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(true)}>
                             Edit
@@ -169,7 +205,13 @@ export function ListDetailEditor({
             </div>
 
             <div className="mt-4 flex flex-wrap items-center gap-3">
-                <Link className="btn btn-primary btn-sm" href={`/lists/${listId}/add`}>Add Game To List</Link>
+                {libraryRows ? (
+                    <button type="button" className="btn btn-primary btn-sm" onClick={() => setShowAddModal(true)}>
+                        Add Game To List
+                    </button>
+                ) : (
+                    <Link className="btn btn-primary btn-sm" href={`/lists/${listId}/add`}>Add Game To List</Link>
+                )}
 
                 {editing && !selectMode && (
                     <>
@@ -269,6 +311,18 @@ export function ListDetailEditor({
                                                 </div>
                                             )}
                                         </div>
+                                    ) : onOpenPreview ? (
+                                        <button type="button" onClick={() => onOpenPreview(item.igdbId)} className="group relative block w-full text-left">
+                                            <div className="cover cover-hover">
+                                                {item.coverUrl ? (
+                                                    <img src={item.coverUrl} alt={item.title} />
+                                                ) : (
+                                                    <div className="h-full w-full flex items-center justify-center text-xs" style={{ color: "var(--muted)" }}>
+                                                        No Cover
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </button>
                                     ) : (
                                         <Link href={`/games/${item.igdbId}`} className="group relative block">
                                             <div className="cover cover-hover">
@@ -288,6 +342,15 @@ export function ListDetailEditor({
                     </div>
                 )}
             </div>
+
+            {showAddModal && libraryRows && (
+                <AddGameToListModal
+                    libraryRows={libraryRows}
+                    existingGameIds={new Set(items.map((i) => i.gameId))}
+                    onAdd={handleAddGame}
+                    onClose={() => setShowAddModal(false)}
+                />
+            )}
         </div>
     );
 }

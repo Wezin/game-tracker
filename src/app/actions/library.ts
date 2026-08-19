@@ -3,8 +3,8 @@
 import { prisma } from "@/lib/prisma"; //import Prisma client so we can talk to Postgres
 import { GameStatus, ActivityType } from "@prisma/client"; //import statuses from db
 import { redirect } from "next/navigation"; // Redirects the uiser to another page after certain action finishes
-import { requireCurrentUser } from "@/lib/currentUser";
-import { getGameByIgdbId } from "@/lib/igdb";
+import { requireCurrentUser, getCurrentUser } from "@/lib/currentUser";
+import { getGameByIgdbId, igdbResizeImageUrl } from "@/lib/igdb";
 
 //Add game to library
 export async function addGameToLibrary(formData: FormData){
@@ -130,10 +130,10 @@ export async function quickAddGameToLibrary(igdbId: number, statusInput: string)
     });
 
     if (existing) {
-        return { ok: true as const, alreadyInLibrary: true as const };
+        return { ok: true as const, alreadyInLibrary: true as const, row: null };
     }
 
-    await prisma.userGame.create({
+    const created = await prisma.userGame.create({
         data: { userId: user.id, gameId: ensuredGame.id, status },
     });
 
@@ -141,7 +141,25 @@ export async function quickAddGameToLibrary(igdbId: number, statusInput: string)
         data: { userId: user.id, gameId: ensuredGame.id, type: "LIBRARY_ADD", status },
     });
 
-    return { ok: true as const, alreadyInLibrary: false as const };
+    //Full LibraryRow shape, so a game quick-added from Search can be spliced
+    //straight into the unified workspace's shared rows state (sidebar/Library
+    //tab/header stats) instead of needing a refetch to appear.
+    return {
+        ok: true as const,
+        alreadyInLibrary: false as const,
+        row: {
+            id: created.id,
+            gameId: ensuredGame.id,
+            igdbId,
+            title: ensuredGame.title,
+            year: ensuredGame.releaseDate ? new Date(ensuredGame.releaseDate).getUTCFullYear() : null,
+            status,
+            dateStarted: null,
+            dateFinished: null,
+            coverUrl: ensuredGame.coverUrl ? igdbResizeImageUrl(ensuredGame.coverUrl, "t_cover_big_2x") : null,
+            createdAt: created.createdAt.toISOString(),
+        },
+    };
 }
 
 //Non-redirecting status update for the library table's inline StatusSelect.
@@ -211,6 +229,42 @@ export async function removeUserGameFromLibrary(userGameId: string) {
         where: { id: userGameId, userId: user.id },
     });
     if (result.count === 0) throw new Error("Library entry not found");
+}
+
+//Shared by the standalone /games/[igdbId] page and the unified workspace's
+//in-page Game Preview - same DB-or-IGDB lookup + the signed-in user's library
+//entry (if any), just returned instead of rendered. Null means "not found".
+export async function getGameDetail(igdbId: number) {
+    if (!Number.isFinite(igdbId)) return null;
+
+    const dbGame = await prisma.game.findUnique({ where: { igdbId } });
+    const igdbGame = dbGame ? null : await getGameByIgdbId(igdbId);
+    const game = dbGame ?? igdbGame;
+    if (!game) return null;
+
+    const user = await getCurrentUser();
+    const userGame = dbGame && user
+        ? await prisma.userGame.findUnique({
+            where: { userId_gameId: { userId: user.id, gameId: dbGame.id } },
+        })
+        : null;
+
+    return {
+        igdbId,
+        title: game.title,
+        coverUrl: game.coverUrl ? igdbResizeImageUrl(game.coverUrl, "t_1080p") : null,
+        description: game.description ?? null,
+        releaseDateLabel: game.releaseDate ? new Date(game.releaseDate).toDateString() : "Unknown",
+        userGame: userGame
+            ? {
+                id: userGame.id,
+                gameId: userGame.gameId,
+                status: userGame.status,
+                dateStarted: userGame.dateStarted ? userGame.dateStarted.toISOString() : null,
+                dateFinished: userGame.dateFinished ? userGame.dateFinished.toISOString() : null,
+            }
+            : null,
+    };
 }
 
 //delete game from library function later

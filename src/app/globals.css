@@ -477,4 +477,217 @@ body {
     color: var(--status-backlog-fg);
     background: var(--surface-2);
   }
+
+  /* Brief highlight when the sidebar focuses a game in the Library tab -
+     JS-timed (see LibraryView), not CSS-animation-timed, so re-clicking the
+     same game while it's still highlighted restarts cleanly. */
+  .lib-row-highlighted {
+    background: var(--surface-2);
+    box-shadow: inset 3px 0 0 0 var(--foreground);
+  }
+
+  .lib-card-highlighted {
+    outline: 2px solid var(--foreground);
+    outline-offset: 3px;
+    border-radius: 0.75rem;
+  }
+
+  /* ---- Modals (Game Preview, Create List, Add Game to List) ---- */
+  .modal-overlay {
+    @apply fixed inset-0 z-[100] flex items-center justify-center p-6;
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(2px);
+  }
+
+  .modal-panel {
+    @apply flex w-full flex-col overflow-hidden rounded-2xl;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    max-height: 90vh;
+    box-shadow: 0 20px 60px -20px rgba(0, 0, 0, 0.5);
+  }
+
+  /* ---- Game sidebar (Steam-library-inspired) ---- */
+  .sidebar {
+    @apply flex h-full w-64 shrink-0 flex-col gap-3 overflow-hidden py-3;
+    border-right: 1px solid var(--border);
+  }
+
+  .sidebar-collapsed {
+    @apply w-11 items-center py-3;
+  }
+
+  .sidebar-collapse-toggle {
+    @apply flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs transition-colors duration-150;
+    color: var(--muted);
+  }
+  .sidebar-collapse-toggle:hover {
+    color: var(--foreground);
+    background: var(--surface-2);
+  }
+
+  .sidebar-header {
+    @apply flex items-center justify-between px-3;
+  }
+
+  .sidebar-title {
+    @apply text-xs font-semibold uppercase tracking-wide;
+    color: var(--muted);
+  }
+
+  .sidebar-filters {
+    @apply flex flex-wrap gap-1 px-3;
+  }
+
+  .sidebar-filter-btn {
+    @apply rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors duration-150;
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+  .sidebar-filter-btn:hover {
+    color: var(--foreground);
+    border-color: var(--border-strong);
+  }
+  .sidebar-filter-btn-active {
+    color: var(--background);
+    background: var(--foreground);
+    border-color: var(--foreground);
+  }
+
+  .sidebar-search {
+    @apply px-3;
+  }
+
+  .sidebar-game-list {
+    @apply flex min-h-0 flex-1 flex-col overflow-y-auto px-1.5;
+  }
+
+  .sidebar-game-row {
+    @apply flex w-full items-center gap-2 rounded-lg px-1.5 py-1.5 text-left text-sm transition-colors duration-150;
+    color: var(--foreground);
+  }
+  .sidebar-game-row:hover {
+    background: var(--surface-2);
+  }
+
+  .sidebar-game-cover {
+    @apply block h-8 w-8 shrink-0 overflow-hidden rounded;
+    background: var(--surface-2);
+  }
+  .sidebar-game-cover img {
+    @apply h-full w-full object-cover;
+  }
+
+  .sidebar-game-title {
+    @apply min-w-0 flex-1 truncate;
+  }
+
+  .sidebar-game-status {
+    @apply shrink-0 text-xs;
+  }
+
+  .sidebar-activity {
+    @apply shrink-0 border-t px-3 pt-3;
+    border-color: var(--border);
+    max-height: 30%;
+    overflow-y: auto;
+  }
+
+  .sidebar-activity-item {
+    @apply rounded-lg p-2 text-xs;
+    background: var(--surface-2);
+    color: var(--muted);
+  }
+
+  /* ---- Profile header (Instagram-desktop-inspired) ---- */
+  .profile-header {
+    @apply px-4 py-4;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .profile-avatar {
+    @apply flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full text-xl font-semibold;
+    background: var(--surface-2);
+    border: 1px solid var(--border-strong);
+  }
+  .profile-avatar img {
+    @apply h-full w-full object-cover;
+  }
+
+  .profile-collapse-toggle {
+    @apply flex h-7 w-7 shrink-0 items-center justify-center self-start rounded-full text-xs transition-colors duration-150;
+    color: var(--muted);
+  }
+  .profile-collapse-toggle:hover {
+    color: var(--foreground);
+    background: var(--surface-2);
+  }
+
+  .profile-fav-game {
+    @apply h-16 w-16 shrink-0 overflow-hidden rounded-lg transition-transform duration-150;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+  }
+  .profile-fav-game:hover {
+    transform: translateY(-2px);
+    border-color: var(--border-strong);
+  }
+  .profile-fav-game img {
+    @apply h-full w-full object-cover;
+  }
+
+  /* ---- View tabs (Instagram's Posts/Saved/Tagged, repurposed) ---- */
+  .view-tabs {
+    @apply flex gap-6 px-4;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .view-tab {
+    @apply flex items-center gap-2 border-b-2 border-transparent py-3 text-sm font-medium transition-colors duration-150;
+    color: var(--muted);
+  }
+  .view-tab:hover {
+    color: var(--foreground);
+  }
+  .view-tab-active {
+    color: var(--foreground);
+    border-color: var(--foreground);
+  }
+
+  /* ---- Workspace shell (the unified main page) ---- */
+  .workspace-shell {
+    @apply mx-auto flex w-full;
+    max-width: 1600px;
+    height: calc(100vh - 65px); /* ~ the navbar's rendered height */
+  }
+
+  .workspace-main {
+    @apply flex min-w-0 flex-1 flex-col;
+  }
+
+  .workspace-content {
+    @apply min-h-0 flex-1 overflow-y-auto;
+  }
+
+  @media (max-width: 900px) {
+    .workspace-shell {
+      @apply flex-col;
+      height: auto;
+    }
+    .sidebar {
+      @apply w-full flex-row flex-wrap items-center;
+      border-right: none;
+      border-bottom: 1px solid var(--border);
+    }
+    .sidebar-game-list {
+      @apply max-h-64 basis-full;
+    }
+    .sidebar-activity {
+      @apply basis-full;
+      max-height: none;
+    }
+    .workspace-content {
+      overflow-y: visible;
+    }
+  }
 }

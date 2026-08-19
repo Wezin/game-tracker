@@ -11,8 +11,23 @@ export type ListCardData = {
     covers: (string | null)[]; // up to 4, left-to-right/top-to-bottom
 };
 
-export function SortableLists({ initialLists }: { initialLists: ListCardData[] }) {
-    const [lists, setLists] = useState(initialLists);
+//Fully controlled, like LibraryTable/LibraryGrid - `lists` and its setter come
+//from the caller (the unified workspace's ListsWorkspace owns one shared copy;
+//the standalone /lists page owns its own local copy) so a list created/edited
+//elsewhere on the page is reflected here without a refetch.
+//`onDelete`/`onSelectList` are optional: when absent, cards fall back to the
+//original standalone behaviour (redirecting delete form, navigating link).
+export function SortableLists({
+    lists,
+    onListsChange,
+    onDelete,
+    onSelectList,
+}: {
+    lists: ListCardData[];
+    onListsChange: (next: ListCardData[]) => void;
+    onDelete?: (listId: string) => void;
+    onSelectList?: (id: string) => void;
+}) {
     const [editing, setEditing] = useState(false);
     const dragIndexRef = useRef<number | null>(null);
     const [, startTransition] = useTransition();
@@ -37,12 +52,10 @@ export function SortableLists({ initialLists }: { initialLists: ListCardData[] }
         const from = dragIndexRef.current;
         if (from === null || from === overIndex) return;
 
-        setLists((prev) => {
-            const next = [...prev];
-            const [moved] = next.splice(from, 1);
-            next.splice(overIndex, 0, moved);
-            return next;
-        });
+        const next = [...lists];
+        const [moved] = next.splice(from, 1);
+        next.splice(overIndex, 0, moved);
+        onListsChange(next);
         dragIndexRef.current = overIndex;
     }
 
@@ -84,21 +97,34 @@ export function SortableLists({ initialLists }: { initialLists: ListCardData[] }
                         style={{ cursor: editing ? "grab" : undefined }}
                     >
                         {editing && (
-                            <form action={removeList} className="absolute right-1.5 top-1.5 z-10">
-                                <input type="hidden" name="listId" value={list.id} />
+                            onDelete ? (
                                 <button
-                                    type="submit"
-                                    className="flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold"
+                                    type="button"
+                                    onClick={() => onDelete(list.id)}
+                                    className="absolute right-1.5 top-1.5 z-10 flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold"
                                     style={{ background: "var(--overlay)", border: "1px solid var(--border-strong)" }}
                                     title="Delete list"
                                     aria-label="Delete list"
                                 >
                                     ×
                                 </button>
-                            </form>
+                            ) : (
+                                <form action={removeList} className="absolute right-1.5 top-1.5 z-10">
+                                    <input type="hidden" name="listId" value={list.id} />
+                                    <button
+                                        type="submit"
+                                        className="flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold"
+                                        style={{ background: "var(--overlay)", border: "1px solid var(--border-strong)" }}
+                                        title="Delete list"
+                                        aria-label="Delete list"
+                                    >
+                                        ×
+                                    </button>
+                                </form>
+                            )
                         )}
 
-                        <CardBody list={list} editing={editing} />
+                        <CardBody list={list} editing={editing} onSelectList={onSelectList} />
                     </li>
                 ))}
             </ul>
@@ -106,7 +132,15 @@ export function SortableLists({ initialLists }: { initialLists: ListCardData[] }
     );
 }
 
-function CardBody({ list, editing }: { list: ListCardData; editing: boolean }) {
+function CardBody({
+    list,
+    editing,
+    onSelectList,
+}: {
+    list: ListCardData;
+    editing: boolean;
+    onSelectList?: (id: string) => void;
+}) {
     const grid = (
         <div className="grid grid-cols-2 gap-1.5">
             {Array.from({ length: 4 }).map((_, i) => {
@@ -142,6 +176,15 @@ function CardBody({ list, editing }: { list: ListCardData; editing: boolean }) {
                 {grid}
                 {title}
             </div>
+        );
+    }
+
+    if (onSelectList) {
+        return (
+            <button type="button" onClick={() => onSelectList(list.id)} className="card card-hover block w-full p-3 text-left">
+                {grid}
+                {title}
+            </button>
         );
     }
 

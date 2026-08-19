@@ -1,61 +1,26 @@
-import { prisma } from "@/lib/prisma"; //Pull from database
 import { notFound } from "next/navigation"; //show 404 page
 import BackButton from "../BackButton";
-import { getGameByIgdbId, igdbResizeImageUrl } from "@/lib/igdb";
-import { addGameToLibrary, deleteGameFromLibrary } from "@/app/actions/library";
+import { addGameToLibrary, deleteGameFromLibrary, getGameDetail } from "@/app/actions/library";
 import { GameStatus } from "@prisma/client";
-import { getCurrentUser } from "@/lib/currentUser";
 
 
 export default async function GamePage(
     { params }: { params: Promise<{igdbId: string}>}
-) { 
+) {
 
     //Unwrap params
     const {igdbId: igdbIdStr} = await params;
-    //Convert string into number    
+    //Convert string into number
     const igdbId = Number(igdbIdStr);
 
-    //Number is not valid, 404
-    if(!Number.isFinite(igdbId)) notFound();
+    const game = await getGameDetail(igdbId);
+    if (!game) notFound();
 
-    //Try to find game in db
-    const dbGame = await prisma.game.findUnique({
-        where: { igdbId },
-    })
-
-    //if game is already in db, null else, fetch it
-    const igdbGame = dbGame 
-        ? null 
-        : await getGameByIgdbId(igdbId);
-    
-    //Assign game
-    const game = dbGame ?? igdbGame
-
-    //if game is not in igdb or game db, show 404
-    if(!game) notFound(); 
-
-    //Get proper date
-    const releaseDateString = game.releaseDate 
-        ? new Date(game.releaseDate).toDateString()
-        : "Unknown"
-
-    //Scale image
-    const coverBig = game.coverUrl
-        ? igdbResizeImageUrl(game.coverUrl, "t_1080p")
-        : null;
-
-
-    //User check
-    const user = await getCurrentUser();
-
-    const userGame = dbGame && user ? await prisma.userGame.findUnique({
-        where: { userId_gameId: {userId: user.id, gameId: dbGame.id} }
-    })
-    : null;
-
+    const releaseDateString = game.releaseDateLabel;
+    const coverBig = game.coverUrl;
+    const userGame = game.userGame;
     const statusInLibrary = userGame?.status ?? null;
-    
+
     //Game status highligher — monochrome: selected status is solid, others are ghost
     function statusButtonColours(target: GameStatus, active: GameStatus | null){
         return `btn ${active === target ? "btn-primary" : "btn-ghost"}`;

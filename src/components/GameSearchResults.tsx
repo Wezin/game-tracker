@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { GameResultCard, type IgdbResult } from "./GameResultCard";
 import { Pagination } from "./Pagination";
+import type { LibraryRow } from "./LibraryTable";
 
 //24 (not a tiny 10) so a franchise's deeper-ranked entries - IGDB's search
 //relevancy is text-based, not chronological, and can bury a title surprisingly
@@ -10,7 +11,16 @@ import { Pagination } from "./Pagination";
 const LIVE_PREVIEW_LIMIT = 24;
 const FULL_RESULTS_LIMIT = 50;
 
-export function GameSearchResults({ signedIn }: { signedIn: boolean }) {
+export function GameSearchResults({
+    signedIn,
+    onGameAdded,
+}: {
+    signedIn: boolean;
+    //Optional: lets the unified workspace splice a newly-added game straight
+    //into its shared Library rows (sidebar/Library tab/header stats) without
+    //a refetch. The standalone /games/search page just omits it.
+    onGameAdded?: (row: LibraryRow | null) => void;
+}) {
     const [query, setQuery] = useState("");
 
     //Search (query typed) state
@@ -154,7 +164,7 @@ export function GameSearchResults({ signedIn }: { signedIn: boolean }) {
                         {!browseError && (
                             <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-6" style={{ opacity: browseLoading ? 0.5 : 1 }}>
                                 {browseGames.map((g) => (
-                                    <GameResultCard key={g.id} game={g} signedIn={signedIn} />
+                                    <GameResultCard key={g.id} game={g} signedIn={signedIn} onAdded={onGameAdded} />
                                 ))}
                             </div>
                         )}
@@ -184,7 +194,7 @@ export function GameSearchResults({ signedIn }: { signedIn: boolean }) {
                         {!loading && !error && games.length > 0 && (
                             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-6">
                                 {games.map((g) => (
-                                    <GameResultCard key={g.id} game={g} signedIn={signedIn} />
+                                    <GameResultCard key={g.id} game={g} signedIn={signedIn} onAdded={onGameAdded} />
                                 ))}
                             </div>
                         )}

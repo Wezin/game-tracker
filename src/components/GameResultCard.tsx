@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { QuickAddButtons } from "./QuickAddButtons";
+import type { LibraryRow } from "./LibraryTable";
 
 export type IgdbResult = {
     id: number;
@@ -16,7 +17,7 @@ export function GameResultCard({
 }: {
     game: IgdbResult;
     signedIn: boolean;
-    onAdded?: () => void;
+    onAdded?: (row: LibraryRow | null) => void;
 }) {
     const year = game.firstReleaseDate
         ? new Date(game.firstReleaseDate < 10_000_000_000 ? game.firstReleaseDate * 1000 : game.firstReleaseDate).getUTCFullYear()

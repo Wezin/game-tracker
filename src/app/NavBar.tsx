@@ -4,12 +4,11 @@ import { signOutAction } from "./actions/auth";
 import NavLinks from "./NavLinks";
 import { GlobalGameSearch } from "@/components/GlobalGameSearch";
 
-const LINKS = [
+//Only relevant to signed-out visitors now - Library/Lists/Search/Profile used
+//to live here too, but those are now tabs inside the unified /profile
+//workspace, not separate pages a signed-in user needs to navigate between.
+const SIGNED_OUT_LINKS = [
     { href: "/home", label: "Home" },
-    { href: "/library", label: "Library" },
-    { href: "/games/search", label: "Search" },
-    { href: "/lists", label: "Lists" },
-    { href: "/profile", label: "Profile" },
 ];
 
 //A server component: auth state is read once per request via the session
@@ -21,11 +20,11 @@ export default async function NavBar() {
     return (
         <header className="sticky top-0 z-50 border-b backdrop-blur-md" style={{ background: "var(--overlay)" }}>
             <nav className="mx-auto flex max-w-6xl items-center gap-8 px-6 py-4 sm:px-8">
-                <Link href="/home" className="text-sm font-bold tracking-tight">
+                <Link href={user ? "/profile" : "/home"} className="text-sm font-bold tracking-tight">
                     GameTracker
                 </Link>
 
-                <NavLinks links={LINKS} />
+                {!user && <NavLinks links={SIGNED_OUT_LINKS} />}
 
                 <div className="ml-auto">
                     <GlobalGameSearch signedIn={Boolean(user)} />
@@ -52,9 +51,11 @@ export default async function NavBar() {
                 )}
             </nav>
 
-            <div className="border-t px-6 py-3 sm:hidden">
-                <NavLinks links={LINKS} mobile />
-            </div>
+            {!user && (
+                <div className="border-t px-6 py-3 sm:hidden">
+                    <NavLinks links={SIGNED_OUT_LINKS} mobile />
+                </div>
+            )}
         </header>
     );
 }

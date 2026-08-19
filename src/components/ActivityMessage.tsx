@@ -1,0 +1,35 @@
+import { STATUS_FG_VAR } from "./StatusPill";
+import type { Activity, Game, GameStatus } from "@prisma/client";
+
+//Highlights the status word (in its status colour) and bolds the game name,
+//instead of one flat sentence - makes the feed scannable at a glance.
+//Extracted from the old /profile page so the unified workspace's compact
+//sidebar activity list can reuse it too.
+export function ActivityMessage({
+    entry,
+    userName,
+}: {
+    entry: Pick<Activity, "type" | "status"> & { game: Pick<Game, "title"> };
+    userName: string | null;
+}) {
+    const gameName = <strong>{entry.game.title}</strong>;
+
+    if (entry.type === "LIBRARY_ADD") {
+        return <>{userName} has added {gameName} to their library</>;
+    }
+
+    const statusWord = (label: string) => (
+        <span style={{ color: STATUS_FG_VAR[entry.status], fontWeight: 600 }}>{label}</span>
+    );
+
+    switch (entry.status as GameStatus) {
+        case "COMPLETED":
+            return <>{userName} has {statusWord("finished")} {gameName}</>;
+        case "PLATINUMED":
+            return <>{userName} has {statusWord("platinumed")} {gameName}</>;
+        case "PLAYING":
+            return <>{userName} has started {statusWord("playing")} {gameName}</>;
+        case "BACKLOG":
+            return <>{userName} has placed {gameName} in their {statusWord("backlog")}</>;
+    }
+}

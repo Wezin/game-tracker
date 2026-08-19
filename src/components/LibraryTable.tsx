@@ -8,6 +8,7 @@ import { LIBRARY_SORT_COLUMNS, type LibrarySortKey, type SortDir } from "@/lib/l
 
 export type LibraryRow = {
     id: string;
+    gameId: string; // Prisma Game.id - distinct from igdbId, needed to correlate with ListItem.gameId
     igdbId: number;
     title: string;
     year: number | null;
@@ -28,6 +29,8 @@ export function LibraryTable({
     onToggleSort,
     onPatchRow,
     onRemoveRow,
+    onOpenPreview,
+    highlightedRowId,
 }: {
     rows: LibraryRow[];
     sortKey: LibrarySortKey;
@@ -35,6 +38,10 @@ export function LibraryTable({
     onToggleSort: (key: LibrarySortKey) => void;
     onPatchRow: (id: string, patch: Partial<LibraryRow>) => void;
     onRemoveRow: (row: LibraryRow) => void;
+    //Both optional: the standalone /library page has no in-page preview or
+    //sidebar-driven focus to wire up, and falls back to normal navigation.
+    onOpenPreview?: (igdbId: number) => void;
+    highlightedRowId?: string | null;
 }) {
     function handleRemove(row: LibraryRow) {
         if (!window.confirm(`Remove "${row.title}" from your library?`)) return;
@@ -74,11 +81,17 @@ export function LibraryTable({
                 </thead>
                 <tbody>
                     {rows.map((row) => (
-                        <tr key={row.id}>
+                        <tr id={`row-${row.id}`} key={row.id} className={highlightedRowId === row.id ? "lib-row-highlighted" : undefined}>
                             <td>
-                                <Link href={`/games/${row.igdbId}`} className="lib-table-title">
-                                    {row.title}
-                                </Link>
+                                {onOpenPreview ? (
+                                    <button type="button" onClick={() => onOpenPreview(row.igdbId)} className="lib-table-title text-left">
+                                        {row.title}
+                                    </button>
+                                ) : (
+                                    <Link href={`/games/${row.igdbId}`} className="lib-table-title">
+                                        {row.title}
+                                    </Link>
+                                )}
                             </td>
                             <td style={{ color: "var(--muted)" }}>{row.year ?? "—"}</td>
                             <td>

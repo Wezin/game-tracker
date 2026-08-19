@@ -25,6 +25,18 @@ export const LIBRARY_SORT_COLUMNS: { key: LibrarySortKey; label: string; default
     { key: "recentlyAdded", label: "Recently Added", defaultDir: "desc" },
 ];
 
+//Status filter options shared by LibraryView's filter tabs and the unified
+//workspace's sidebar, so both stay literally in sync (same list, same values).
+//Kept in this plain module (not lib/libraryData.ts) since that one is
+//server-only and this needs to be importable from client components.
+export const LIBRARY_STATUS_FILTERS: { value: string; label: string }[] = [
+    { value: "ALL", label: "All" },
+    { value: "PLAYING", label: "Playing" },
+    { value: "BACKLOG", label: "Backlogged" },
+    { value: "COMPLETED", label: "Completed" },
+    { value: "PLATINUMED", label: "Platinumed" },
+];
+
 const STATUS_RANK: Record<GameStatus, number> = Object.fromEntries(
     STATUS_ORDER.map((s, i) => [s, i])
 ) as Record<GameStatus, number>;
