@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { GameSidebar, type SidebarActivity } from "./GameSidebar";
 import { ProfileHeader, type FavouriteGameData } from "./ProfileHeader";
 import { ViewTabs, type WorkspaceView } from "./ViewTabs";
-import { LibraryView, useLibraryRows, type FocusRequest } from "./LibraryView";
+import { LibraryView, useLibraryRows, useLibrarySearchSort, type FocusRequest } from "./LibraryView";
 import { ListsWorkspace } from "./ListsWorkspace";
 import { GameSearchResults } from "./GameSearchResults";
 import { GamePreviewModal } from "./GamePreviewModal";
@@ -31,14 +31,14 @@ export function MainWorkspace({
     userName: string | null;
     userImage: string | null;
     bio: string | null;
-    favourites: FavouriteGameData[];
+    favourites: (FavouriteGameData | null)[];
     initialRows: LibraryRow[];
     initialLists: ListCardData[];
     activity: SidebarActivity[];
 }) {
     const { rows, patchRow, removeRow, addRow } = useLibraryRows(initialRows);
+    const { search, setSearch, sortKey, sortDir, toggleSort, setSort } = useLibrarySearchSort();
     const [activeView, setActiveView] = useState<WorkspaceView>("library");
-    const [statusFilter, setStatusFilter] = useState("ALL");
     const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
     const [previewIgdbId, setPreviewIgdbId] = useState<number | null>(null);
 
@@ -53,7 +53,6 @@ export function MainWorkspace({
     }, [rows]);
 
     function handleFocusGame(row: LibraryRow) {
-        if (statusFilter !== "ALL" && statusFilter !== row.status) setStatusFilter("ALL");
         setActiveView("library");
         setFocusRequest({ rowId: row.id, nonce: Date.now() });
     }
@@ -66,8 +65,11 @@ export function MainWorkspace({
         <div className="workspace-shell">
             <GameSidebar
                 rows={rows}
-                statusFilter={statusFilter}
-                onStatusFilterChange={setStatusFilter}
+                search={search}
+                onSearchChange={setSearch}
+                sortKey={sortKey}
+                sortDir={sortDir}
+                onSetSort={setSort}
                 activity={activity}
                 userName={userName}
                 onFocusGame={handleFocusGame}
@@ -80,6 +82,7 @@ export function MainWorkspace({
                     userImage={userImage}
                     bio={bio}
                     favourites={favourites}
+                    libraryRows={rows}
                     playedCount={stats.played}
                     backlogCount={stats.backlog}
                     playingCount={stats.playing}
@@ -89,13 +92,17 @@ export function MainWorkspace({
                 <ViewTabs active={activeView} onChange={setActiveView} />
 
                 <div className="workspace-content">
-                    <div style={{ display: activeView === "library" ? "block" : "none" }} className="p-4">
+                    <div style={{ display: activeView === "library" ? "block" : "none" }} className="px-4 py-3">
                         <LibraryView
                             rows={rows}
                             onPatchRow={patchRow}
                             onRemoveRow={removeRow}
-                            statusFilter={statusFilter}
-                            onStatusFilterChange={setStatusFilter}
+                            search={search}
+                            onSearchChange={setSearch}
+                            sortKey={sortKey}
+                            sortDir={sortDir}
+                            onToggleSort={toggleSort}
+                            hideSearchAndSort
                             focusRequest={focusRequest}
                             onOpenPreview={handleOpenPreview}
                         />
@@ -105,7 +112,7 @@ export function MainWorkspace({
                         <ListsWorkspace initialLists={initialLists} libraryRows={rows} onOpenPreview={handleOpenPreview} />
                     </div>
 
-                    <div style={{ display: activeView === "search" ? "block" : "none" }}>
+                    <div style={{ display: activeView === "search" ? "block" : "none" }} className="px-4 py-3">
                         <GameSearchResults signedIn onGameAdded={(row) => row && addRow(row)} />
                     </div>
                 </div>

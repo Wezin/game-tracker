@@ -1,9 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import type { GameStatus } from "@prisma/client";
 import { StatusSelect } from "./StatusSelect";
 import { DateCell } from "./DateCell";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { LIBRARY_SORT_COLUMNS, type LibrarySortKey, type SortDir } from "@/lib/librarySort";
 
 export type LibraryRow = {
@@ -31,6 +33,7 @@ export function LibraryTable({
     onRemoveRow,
     onOpenPreview,
     highlightedRowId,
+    hasAnyRows = true,
 }: {
     rows: LibraryRow[];
     sortKey: LibrarySortKey;
@@ -42,22 +45,20 @@ export function LibraryTable({
     //sidebar-driven focus to wire up, and falls back to normal navigation.
     onOpenPreview?: (igdbId: number) => void;
     highlightedRowId?: string | null;
+    hasAnyRows?: boolean;
 }) {
-    function handleRemove(row: LibraryRow) {
-        if (!window.confirm(`Remove "${row.title}" from your library?`)) return;
-        onRemoveRow(row);
-    }
+    const [confirmRow, setConfirmRow] = useState<LibraryRow | null>(null);
 
     if (rows.length === 0) {
         return (
-            <div className="empty-state mt-6">
-                No games match. Try a different search or filter.
+            <div className="empty-state mt-3">
+                {hasAnyRows ? "No games match. Try a different search or filter." : "Your library is empty. Use the Search tab to find and add games."}
             </div>
         );
     }
 
     return (
-        <div className="lib-table-wrap mt-6">
+        <div className="lib-table-wrap mt-3">
             <table className="lib-table">
                 <thead>
                     <tr>
@@ -122,7 +123,7 @@ export function LibraryTable({
                             <td>
                                 <button
                                     type="button"
-                                    onClick={() => handleRemove(row)}
+                                    onClick={() => setConfirmRow(row)}
                                     className="lib-table-remove-btn flex h-6 w-6 items-center justify-center rounded-full text-sm font-bold"
                                     title="Remove from library"
                                     aria-label={`Remove ${row.title} from library`}
@@ -134,6 +135,18 @@ export function LibraryTable({
                     ))}
                 </tbody>
             </table>
+
+            {confirmRow && (
+                <ConfirmDialog
+                    title="Remove from library?"
+                    message={`"${confirmRow.title}" will be removed from your library.`}
+                    onConfirm={() => {
+                        onRemoveRow(confirmRow);
+                        setConfirmRow(null);
+                    }}
+                    onCancel={() => setConfirmRow(null)}
+                />
+            )}
         </div>
     );
 }

@@ -14,7 +14,8 @@ import {
     type SortDir,
 } from "@/lib/librarySort";
 
-const STORAGE_KEY = "library-view";
+const VIEW_STORAGE_KEY = "library-view";
+const STATUS_ICON_STORAGE_KEY = "library-show-status-icon";
 const PAGE_SIZE = 24;
 export type View = "table" | "grid";
 export type FocusRequest = { rowId: string; nonce: number };
@@ -49,15 +50,53 @@ export function useLibraryRows(initialRows: LibraryRow[]) {
     return { rows, setRows, patchRow, addRow, removeRow };
 }
 
-//Fully controlled/presentational, like LibraryTable/LibraryGrid - rows, the
-//status filter, and their mutation handlers all come from the caller
-//(MainWorkspace shares one copy with the sidebar/header/preview; the
-//standalone /library page owns its own via useLibraryRows above).
+//Owns search/sort. Pulled out for the same reason as useLibraryRows above -
+//the unified workspace's sidebar now renders the search box and sort pills
+//itself (see GameSidebar), so this state has to live above both GameSidebar
+//and LibraryView, in MainWorkspace. The standalone /library page still uses
+//this hook too, just locally, and keeps rendering its own controls.
+export function useLibrarySearchSort() {
+    const [search, setSearch] = useState("");
+    const [sortKey, setSortKey] = useState<LibrarySortKey>("game");
+    const [sortDir, setSortDir] = useState<SortDir>("asc");
+
+    function toggleSort(key: LibrarySortKey) {
+        if (key === sortKey) {
+            setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+        } else {
+            setSortKey(key);
+            setSortDir(LIBRARY_SORT_COLUMNS.find((c) => c.key === key)!.defaultDir);
+        }
+    }
+
+    //Direct setter (as opposed to toggleSort's "click again to flip direction")
+    //for the sidebar's single sort <select>, which picks an exact key+direction
+    //combination in one choice rather than toggling.
+    function setSort(key: LibrarySortKey, dir: SortDir) {
+        setSortKey(key);
+        setSortDir(dir);
+    }
+
+    return { search, setSearch, sortKey, sortDir, toggleSort, setSort };
+}
+
+//Fully controlled/presentational, like LibraryTable/LibraryGrid - rows and
+//their mutation handlers always come from the caller. search/sort/statusFilter
+//are *optionally* controlled: the unified workspace drives search/sort from
+//the sidebar (hideSearchAndSort) and never exposes status filtering at all
+//(no onStatusFilterChange -> tabs just don't render); the standalone /library
+//page passes neither and gets fully self-contained controls, unchanged.
 export function LibraryView({
     rows,
     onPatchRow,
     onRemoveRow,
-    statusFilter,
+    search,
+    onSearchChange,
+    sortKey,
+    sortDir,
+    onToggleSort,
+    hideSearchAndSort = false,
+    statusFilter = "ALL",
     onStatusFilterChange,
     focusRequest,
     onOpenPreview,
@@ -65,44 +104,56 @@ export function LibraryView({
     rows: LibraryRow[];
     onPatchRow: (id: string, patch: Partial<LibraryRow>) => void;
     onRemoveRow: (row: LibraryRow) => void;
-    statusFilter: string;
-    onStatusFilterChange: (value: string) => void;
+    search: string;
+    onSearchChange: (value: string) => void;
+    sortKey: LibrarySortKey;
+    sortDir: SortDir;
+    onToggleSort: (key: LibrarySortKey) => void;
+    //The unified workspace's sidebar already renders the search box + sort
+    //pills, driving the same search/sortKey/sortDir passed in above - so this
+    //hides LibraryView's own copies of those controls (the Rows/Big cards
+    //toggle stays either way). The standalone page leaves this off.
+    hideSearchAndSort?: boolean;
+    //Omit onStatusFilterChange entirely to disable status filtering (no tabs
+    //rendered, statusFilter forced to "ALL") - what the unified workspace
+    //does now that filtering lives nowhere in the UI (Status is a sort option
+    //instead). The standalone page still passes both for its own tabs.
+    statusFilter?: string;
+    onStatusFilterChange?: (value: string) => void;
     //Both optional: only the unified workspace wires sidebar-driven focus and
     //an in-page preview; the standalone page has neither.
     focusRequest?: FocusRequest | null;
     onOpenPreview?: (igdbId: number) => void;
 }) {
     const [view, setView] = useState<View>("table");
-    const [search, setSearch] = useState("");
-    const [sortKey, setSortKey] = useState<LibrarySortKey>("game");
-    const [sortDir, setSortDir] = useState<SortDir>("asc");
+    const [showStatusIcon, setShowStatusIcon] = useState(true);
     const [page, setPage] = useState(1);
     const [highlightedRowId, setHighlightedRowId] = useState<string | null>(null);
     const lastFocusNonce = useRef<number | null>(null);
 
-    //Read the saved view preference after mount only, so the server-rendered
-    //markup (always "table") matches the first client render and React
+    //Read the saved view/status-icon preferences after mount only, so the
+    //server-rendered markup matches the first client render and React
     //doesn't warn about a hydration mismatch. localStorage is only readable
     //client-side, so this genuinely can't be computed during render - the
     //standard exception to the "no setState in effect" rule.
     useEffect(() => {
-        const saved = window.localStorage.getItem(STORAGE_KEY);
-        if (saved === "table" || saved === "grid") setView(saved);
+        const savedView = window.localStorage.getItem(VIEW_STORAGE_KEY);
+        if (savedView === "table" || savedView === "grid") setView(savedView);
+        const savedIcon = window.localStorage.getItem(STATUS_ICON_STORAGE_KEY);
+        if (savedIcon === "0") setShowStatusIcon(false);
     }, []);
 
     function selectView(next: View) {
         setView(next);
-        window.localStorage.setItem(STORAGE_KEY, next);
+        window.localStorage.setItem(VIEW_STORAGE_KEY, next);
     }
 
-    function toggleSort(key: LibrarySortKey) {
-        setPage(1);
-        if (key === sortKey) {
-            setSortDir((d) => (d === "asc" ? "desc" : "asc"));
-        } else {
-            setSortKey(key);
-            setSortDir(LIBRARY_SORT_COLUMNS.find((c) => c.key === key)!.defaultDir);
-        }
+    function toggleShowStatusIcon() {
+        setShowStatusIcon((prev) => {
+            const next = !prev;
+            window.localStorage.setItem(STATUS_ICON_STORAGE_KEY, next ? "1" : "0");
+            return next;
+        });
     }
 
     const visibleRows = useMemo(() => {
@@ -113,7 +164,11 @@ export function LibraryView({
     }, [rows, statusFilter, search, sortKey, sortDir]);
 
     const totalPages = Math.max(1, Math.ceil(visibleRows.length / PAGE_SIZE));
-    const pageRows = visibleRows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    //Clamped at render time rather than reset via an effect - if a filter/search
+    //change shrinks the result set out from under an already-open later page,
+    //this just quietly shows page 1 instead of an empty page, no extra state.
+    const safePage = Math.min(page, totalPages);
+    const pageRows = visibleRows.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
     //Sidebar → Library focus: jump to whatever page contains the requested
     //row, highlight it briefly, and scroll it into view once it's painted.
@@ -142,17 +197,16 @@ export function LibraryView({
 
     return (
         <div>
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-                <input
-                    value={search}
-                    onChange={(e) => {
-                        setSearch(e.target.value);
-                        setPage(1);
-                    }}
-                    placeholder="Search your library…"
-                    className="input max-w-xs py-2 text-sm"
-                    aria-label="Search your library"
-                />
+            <div className="flex flex-wrap items-center gap-3">
+                {!hideSearchAndSort && (
+                    <input
+                        value={search}
+                        onChange={(e) => onSearchChange(e.target.value)}
+                        placeholder="Search your library…"
+                        className="input max-w-xs py-2 text-sm"
+                        aria-label="Search your library"
+                    />
+                )}
                 <div className="inline-flex gap-2">
                     <button
                         type="button"
@@ -169,11 +223,17 @@ export function LibraryView({
                         Big cards
                     </button>
                 </div>
+                {view === "grid" && (
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={toggleShowStatusIcon}>
+                        {showStatusIcon ? "Hide status icon" : "Show status icon"}
+                    </button>
+                )}
             </div>
 
-            {/* Status filtering only makes sense in the grid - the table can already
-                sort/group by the Status column, so the tabs would just be redundant there. */}
-            {view === "grid" && (
+            {/* Status filtering is only offered when the caller wants it (the
+                standalone /library page) - the unified workspace has no filter UI
+                at all anymore (Status is a sort option, in the sidebar, instead). */}
+            {view === "grid" && onStatusFilterChange && (
                 <div className="mt-4 flex gap-6 border-b" style={{ borderColor: "var(--border)" }}>
                     {LIBRARY_STATUS_FILTERS.map((f) => (
                         <button
@@ -191,24 +251,33 @@ export function LibraryView({
                 </div>
             )}
 
-            {view === "grid" && <SortBar sortKey={sortKey} sortDir={sortDir} onToggleSort={toggleSort} />}
+            {!hideSearchAndSort && view === "grid" && (
+                <SortBar sortKey={sortKey} sortDir={sortDir} onToggleSort={onToggleSort} />
+            )}
 
             {view === "table" ? (
                 <LibraryTable
                     rows={pageRows}
                     sortKey={sortKey}
                     sortDir={sortDir}
-                    onToggleSort={toggleSort}
+                    onToggleSort={onToggleSort}
                     onPatchRow={onPatchRow}
                     onRemoveRow={onRemoveRow}
                     onOpenPreview={onOpenPreview}
                     highlightedRowId={highlightedRowId}
+                    hasAnyRows={rows.length > 0}
                 />
             ) : (
-                <LibraryGrid rows={pageRows} onOpenPreview={onOpenPreview} highlightedRowId={highlightedRowId} />
+                <LibraryGrid
+                    rows={pageRows}
+                    onOpenPreview={onOpenPreview}
+                    highlightedRowId={highlightedRowId}
+                    showStatusIcon={showStatusIcon}
+                    hasAnyRows={rows.length > 0}
+                />
             )}
 
-            <Pagination page={page} totalPages={totalPages} onChange={setPage} />
+            <Pagination page={safePage} totalPages={totalPages} onChange={setPage} />
         </div>
     );
 }

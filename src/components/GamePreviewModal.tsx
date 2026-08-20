@@ -5,6 +5,7 @@ import { getGameDetail, removeUserGameFromLibrary } from "@/app/actions/library"
 import { StatusSelect } from "./StatusSelect";
 import { DateCell } from "./DateCell";
 import { QuickAddButtons } from "./QuickAddButtons";
+import { ConfirmDialog } from "./ConfirmDialog";
 import type { LibraryRow } from "./LibraryTable";
 
 type GameDetail = NonNullable<Awaited<ReturnType<typeof getGameDetail>>>;
@@ -32,6 +33,7 @@ export function GamePreviewModal({
     const [detail, setDetail] = useState<GameDetail | null>(null);
     const [loading, setLoading] = useState(true);
     const [notFound, setNotFound] = useState(false);
+    const [confirmingRemove, setConfirmingRemove] = useState(false);
 
     //Resets to a loading state whenever igdbId changes (the modal is opened
     //for a different game before being unmounted/remounted), then fetches -
@@ -64,7 +66,6 @@ export function GamePreviewModal({
 
     function handleRemove() {
         if (!detail?.userGame) return;
-        if (!window.confirm(`Remove "${detail.title}" from your library?`)) return;
 
         const existingRow = libraryRows.find((r) => r.igdbId === igdbId) ?? {
             id: detail.userGame.id,
@@ -140,7 +141,7 @@ export function GamePreviewModal({
                                                 onStatusChange={(status) => patchUserGame({ status })}
                                                 onDateFinishedChange={(dateFinished) => patchUserGame({ dateFinished })}
                                             />
-                                            <button type="button" className="btn-text" onClick={handleRemove}>
+                                            <button type="button" className="btn-text" onClick={() => setConfirmingRemove(true)}>
                                                 Remove From Library
                                             </button>
                                         </div>
@@ -198,6 +199,18 @@ export function GamePreviewModal({
                     )}
                 </div>
             </div>
+
+            {confirmingRemove && detail && (
+                <ConfirmDialog
+                    title="Remove from library?"
+                    message={`"${detail.title}" will be removed from your library.`}
+                    onConfirm={() => {
+                        setConfirmingRemove(false);
+                        handleRemove();
+                    }}
+                    onCancel={() => setConfirmingRemove(false)}
+                />
+            )}
         </div>
     );
 }

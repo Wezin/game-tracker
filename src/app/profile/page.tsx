@@ -32,12 +32,19 @@ export default async function ProfilePage() {
         }),
     ]);
 
-    const favourites = favs.map((f) => ({
-        id: f.id,
-        igdbId: f.game.igdbId,
-        title: f.game.title,
-        coverUrl: f.game.coverUrl ? igdbResizeImageUrl(f.game.coverUrl, "t_cover_big_2x") : null,
-    }));
+    //Fixed 5-slot array (index i = position i+1, null = empty) so the profile
+    //header can always render exactly 5 slots, matching /profile/edit's picker.
+    const favouritesByPosition = new Map(favs.map((f) => [f.position, f]));
+    const favourites = Array.from({ length: 5 }, (_, i) => {
+        const f = favouritesByPosition.get(i + 1);
+        if (!f) return null;
+        return {
+            id: f.id,
+            igdbId: f.game.igdbId,
+            title: f.game.title,
+            coverUrl: f.game.coverUrl ? igdbResizeImageUrl(f.game.coverUrl, "t_cover_big_2x") : null,
+        };
+    });
 
     return (
         <MainWorkspace

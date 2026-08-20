@@ -12,7 +12,11 @@ export function ActivityMessage({
     entry: Pick<Activity, "type" | "status"> & { game: Pick<Game, "title"> };
     userName: string | null;
 }) {
-    const gameName = <strong>{entry.game.title}</strong>;
+    //Bold alone doesn't stand out much against the feed's muted body text
+    //(both render in the same inherited grey), so the game name also gets the
+    //full foreground colour - matching the status word, which already pops
+    //via its own status colour.
+    const gameName = <strong style={{ color: "var(--foreground)" }}>{entry.game.title}</strong>;
 
     if (entry.type === "LIBRARY_ADD") {
         return <>{userName} has added {gameName} to their library</>;

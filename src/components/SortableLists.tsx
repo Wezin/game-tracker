@@ -3,6 +3,8 @@
 import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { reorderLists, removeList } from "@/app/actions/lists";
+import { ConfirmDialog } from "./ConfirmDialog";
+import { EmptyListsAdvertisement } from "./EmptyListsAdvertisement";
 
 export type ListCardData = {
     id: string;
@@ -29,6 +31,7 @@ export function SortableLists({
     onSelectList?: (id: string) => void;
 }) {
     const [editing, setEditing] = useState(false);
+    const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(null);
     const dragIndexRef = useRef<number | null>(null);
     const [, startTransition] = useTransition();
 
@@ -65,8 +68,10 @@ export function SortableLists({
     }
 
     if (lists.length === 0) {
-        return <div className="empty-state mt-6">You have no custom lists yet</div>;
+        return <EmptyListsAdvertisement />;
     }
+
+    const confirmingList = confirmingDeleteId ? lists.find((l) => l.id === confirmingDeleteId) : null;
 
     return (
         <div>
@@ -100,9 +105,8 @@ export function SortableLists({
                             onDelete ? (
                                 <button
                                     type="button"
-                                    onClick={() => onDelete(list.id)}
-                                    className="absolute right-1.5 top-1.5 z-10 flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold"
-                                    style={{ background: "var(--overlay)", border: "1px solid var(--border-strong)" }}
+                                    onClick={() => setConfirmingDeleteId(list.id)}
+                                    className="list-delete-btn absolute right-1.5 top-1.5 z-10"
                                     title="Delete list"
                                     aria-label="Delete list"
                                 >
@@ -113,8 +117,7 @@ export function SortableLists({
                                     <input type="hidden" name="listId" value={list.id} />
                                     <button
                                         type="submit"
-                                        className="flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold"
-                                        style={{ background: "var(--overlay)", border: "1px solid var(--border-strong)" }}
+                                        className="list-delete-btn"
                                         title="Delete list"
                                         aria-label="Delete list"
                                     >
@@ -128,6 +131,19 @@ export function SortableLists({
                     </li>
                 ))}
             </ul>
+
+            {confirmingList && onDelete && (
+                <ConfirmDialog
+                    title="Delete list?"
+                    message={`"${confirmingList.name}" and its ${confirmingList.itemCount} game${confirmingList.itemCount === 1 ? "" : "s"} entries will be deleted. This can't be undone.`}
+                    confirmLabel="Delete"
+                    onConfirm={() => {
+                        onDelete(confirmingList.id);
+                        setConfirmingDeleteId(null);
+                    }}
+                    onCancel={() => setConfirmingDeleteId(null)}
+                />
+            )}
         </div>
     );
 }

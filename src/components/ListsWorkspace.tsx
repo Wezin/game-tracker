@@ -52,7 +52,8 @@ export function ListsWorkspace({
     }
 
     function handleDelete(listId: string) {
-        if (!window.confirm("Delete this list? This can't be undone.")) return;
+        //Confirmation already happened in SortableLists (ConfirmDialog) before
+        //onDelete is even called - no need to ask twice.
         setLists((prev) => prev.filter((l) => l.id !== listId));
         void removeListInline(listId).catch(() => {
             //Low-stakes - matches SortableLists' own reorder-failure tolerance;
@@ -67,7 +68,7 @@ export function ListsWorkspace({
 
     if (selectedListId) {
         return (
-            <div className="p-4">
+            <div className="px-4 py-3">
                 {loadingDetail && <p className="text-sm" style={{ color: "var(--muted)" }}>Loading…</p>}
                 {!loadingDetail && !listDetail && (
                     <div>
@@ -93,7 +94,7 @@ export function ListsWorkspace({
     }
 
     return (
-        <div className="p-4">
+        <div className="px-4 py-3">
             <div className="flex items-center justify-between">
                 <p className="text-sm" style={{ color: "var(--muted)" }}>
                     {lists.length} list{lists.length === 1 ? "" : "s"}

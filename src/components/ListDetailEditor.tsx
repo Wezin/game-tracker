@@ -267,8 +267,7 @@ export function ListDetailEditor({
                                         <button
                                             type="button"
                                             onClick={() => removeGames([item.gameId])}
-                                            className="absolute right-1.5 top-1.5 z-10 flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold"
-                                            style={{ background: "var(--overlay)", border: "1px solid var(--border-strong)" }}
+                                            className="list-delete-btn absolute right-1.5 top-1.5 z-10"
                                             title="Remove from list"
                                             aria-label="Remove from list"
                                         >

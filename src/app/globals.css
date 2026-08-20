@@ -54,6 +54,96 @@
   }
 }
 
+/* Explicit theme choices (see ThemeSwitcher) - the attribute selector's
+   specificity (0,1,1) deliberately beats the plain :root rules above (0,1,0),
+   in both the light default and the @media(prefers-color-scheme:dark) block,
+   so an explicit pick always wins over the system preference. No choice made
+   yet -> no [data-theme] attribute -> falls through to the system-driven
+   defaults above, unchanged. */
+html[data-theme="white"] {
+  --background: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #f7f7f7;
+  --foreground: #0a0a0a;
+  --muted: #6b6b6b;
+  --muted-2: #8a8a8a;
+  --border: rgba(10, 10, 10, 0.1);
+  --border-strong: rgba(10, 10, 10, 0.22);
+  --ring: rgba(10, 10, 10, 0.5);
+  --overlay: rgba(255, 255, 255, 0.7);
+  --status-backlog-bg: #fde3e3;
+  --status-backlog-fg: #b3261e;
+  --status-playing-bg: #fde3c8;
+  --status-playing-fg: #b5560a;
+  --status-completed-bg: #d9f2e0;
+  --status-completed-fg: #1c7a3d;
+  --status-platinumed-bg: #dbe8fd;
+  --status-platinumed-fg: #1d54b3;
+}
+
+html[data-theme="black"] {
+  --background: #060606;
+  --surface: #0e0e0e;
+  --surface-2: #131313;
+  --foreground: #f5f5f5;
+  --muted: #999999;
+  --muted-2: #767676;
+  --border: rgba(255, 255, 255, 0.12);
+  --border-strong: rgba(255, 255, 255, 0.24);
+  --ring: rgba(255, 255, 255, 0.6);
+  --overlay: rgba(6, 6, 6, 0.7);
+  --status-backlog-bg: rgba(248, 113, 113, 0.16);
+  --status-backlog-fg: #f6a3a3;
+  --status-playing-bg: rgba(251, 146, 60, 0.16);
+  --status-playing-fg: #fbb872;
+  --status-completed-bg: rgba(74, 222, 128, 0.16);
+  --status-completed-fg: #7ee0a0;
+  --status-platinumed-bg: rgba(96, 165, 250, 0.16);
+  --status-platinumed-fg: #8fbdfa;
+}
+
+html[data-theme="gray"] {
+  --background: #232326;
+  --surface: #2b2b2f;
+  --surface-2: #34343a;
+  --foreground: #f2f2f4;
+  --muted: #a5a5ad;
+  --muted-2: #85858d;
+  --border: rgba(255, 255, 255, 0.1);
+  --border-strong: rgba(255, 255, 255, 0.22);
+  --ring: rgba(255, 255, 255, 0.55);
+  --overlay: rgba(35, 35, 38, 0.75);
+  --status-backlog-bg: rgba(248, 113, 113, 0.16);
+  --status-backlog-fg: #f6a3a3;
+  --status-playing-bg: rgba(251, 146, 60, 0.16);
+  --status-playing-fg: #fbb872;
+  --status-completed-bg: rgba(74, 222, 128, 0.16);
+  --status-completed-fg: #7ee0a0;
+  --status-platinumed-bg: rgba(96, 165, 250, 0.16);
+  --status-platinumed-fg: #8fbdfa;
+}
+
+html[data-theme="blue"] {
+  --background: #0a0e1a;
+  --surface: #10162a;
+  --surface-2: #182036;
+  --foreground: #eef1ff;
+  --muted: #93a0c2;
+  --muted-2: #6d7aa0;
+  --border: rgba(147, 165, 255, 0.14);
+  --border-strong: rgba(147, 165, 255, 0.26);
+  --ring: rgba(147, 165, 255, 0.55);
+  --overlay: rgba(10, 14, 26, 0.75);
+  --status-backlog-bg: rgba(248, 113, 113, 0.16);
+  --status-backlog-fg: #f6a3a3;
+  --status-playing-bg: rgba(251, 146, 60, 0.16);
+  --status-playing-fg: #fbb872;
+  --status-completed-bg: rgba(74, 222, 128, 0.16);
+  --status-completed-fg: #7ee0a0;
+  --status-platinumed-bg: rgba(96, 165, 250, 0.16);
+  --status-platinumed-fg: #8fbdfa;
+}
+
 * {
   border-color: var(--border);
 }
@@ -391,7 +481,14 @@ body {
   /* ---- Library table ---- */
   .lib-table-wrap {
     @apply w-full overflow-auto rounded-2xl;
-    max-height: 70vh;
+    /* Bounded so THIS box (not an ancestor) is what actually scrolls, which is
+       what makes `.lib-table thead`'s position:sticky below pin correctly -
+       sticky only "locks" relative to its nearest scrolling ancestor, and this
+       is deliberately that ancestor. 50vh (not a taller fraction) keeps it
+       reliably smaller than the space left after the workspace's header/tabs/
+       toolbar, in both the standalone page and the unified workspace, so the
+       table - not some outer container - is what actually scrolls. */
+    max-height: 50vh;
     border: 1px solid var(--border);
   }
 
@@ -492,6 +589,31 @@ body {
     border-radius: 0.75rem;
   }
 
+  /* Shared by the Library "Big cards" grid and the Search results grid, so
+     resizing the sidebar (which changes how much width is left) reflows both
+     the same way with no JS column-counting - the browser just fits as many
+     160px-minimum columns as the available width allows. The 160px basis is
+     tuned to land on ~6 columns at a typical desktop width with the sidebar
+     at its default size; it's a best-effort estimate, not measured per device. */
+  .card-auto-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 1.25rem;
+  }
+
+  /* Delete-list button, in edit mode - deliberately louder than a generic ×
+     (solid red, bigger, slight shadow) since deleting a whole list is more
+     consequential than most of the other × buttons in the app. */
+  .list-delete-btn {
+    @apply flex h-7 w-7 items-center justify-center rounded-full text-sm font-bold text-white shadow-md transition-transform duration-150;
+    background: #ef4444;
+    border: 1px solid rgba(0, 0, 0, 0.2);
+  }
+  .list-delete-btn:hover {
+    background: #dc2626;
+    transform: scale(1.1);
+  }
+
   /* ---- Modals (Game Preview, Create List, Add Game to List) ---- */
   .modal-overlay {
     @apply fixed inset-0 z-[100] flex items-center justify-center p-6;
@@ -509,7 +631,7 @@ body {
 
   /* ---- Game sidebar (Steam-library-inspired) ---- */
   .sidebar {
-    @apply flex h-full w-64 shrink-0 flex-col gap-3 overflow-hidden py-3;
+    @apply relative flex h-full w-64 shrink-0 flex-col gap-3 overflow-hidden py-3;
     border-right: 1px solid var(--border);
   }
 
@@ -517,13 +639,27 @@ body {
     @apply w-11 items-center py-3;
   }
 
-  .sidebar-collapse-toggle {
-    @apply flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs transition-colors duration-150;
-    color: var(--muted);
+  /* Drag handle for resizing the sidebar (see GameSidebar's mouse handlers) */
+  .sidebar-resize-handle {
+    @apply absolute top-0 right-0 z-20 h-full w-1.5 cursor-col-resize;
+    background: transparent;
   }
-  .sidebar-collapse-toggle:hover {
+  .sidebar-resize-handle:hover,
+  .sidebar-resize-handle[data-active="true"] {
+    background: var(--ring);
+  }
+
+  /* Always has a visible border/background, not just on hover - a bare glyph
+     with no chrome doesn't read as a clickable control until you stumble onto
+     it, which was the "make the collapse icons more readable" complaint. */
+  .sidebar-collapse-toggle {
+    @apply flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-base font-bold transition-colors duration-150;
     color: var(--foreground);
     background: var(--surface-2);
+    border: 1px solid var(--border-strong);
+  }
+  .sidebar-collapse-toggle:hover {
+    background: var(--border-strong);
   }
 
   .sidebar-header {
@@ -535,23 +671,8 @@ body {
     color: var(--muted);
   }
 
-  .sidebar-filters {
-    @apply flex flex-wrap gap-1 px-3;
-  }
-
-  .sidebar-filter-btn {
-    @apply rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors duration-150;
-    color: var(--muted);
-    border: 1px solid var(--border);
-  }
-  .sidebar-filter-btn:hover {
-    color: var(--foreground);
-    border-color: var(--border-strong);
-  }
-  .sidebar-filter-btn-active {
-    color: var(--background);
-    background: var(--foreground);
-    border-color: var(--foreground);
+  .sidebar-sort {
+    @apply space-y-1.5 px-3;
   }
 
   .sidebar-search {
@@ -601,12 +722,12 @@ body {
 
   /* ---- Profile header (Instagram-desktop-inspired) ---- */
   .profile-header {
-    @apply px-4 py-4;
+    @apply px-4 py-3;
     border-bottom: 1px solid var(--border);
   }
 
   .profile-avatar {
-    @apply flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full text-xl font-semibold;
+    @apply flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-full text-4xl font-semibold;
     background: var(--surface-2);
     border: 1px solid var(--border-strong);
   }
@@ -615,16 +736,31 @@ body {
   }
 
   .profile-collapse-toggle {
-    @apply flex h-7 w-7 shrink-0 items-center justify-center self-start rounded-full text-xs transition-colors duration-150;
-    color: var(--muted);
+    @apply flex h-8 w-8 shrink-0 items-center justify-center self-start rounded-full text-base font-bold transition-colors duration-150;
+    color: var(--foreground);
+    background: var(--surface-2);
+    border: 1px solid var(--border-strong);
   }
   .profile-collapse-toggle:hover {
+    background: var(--border-strong);
+  }
+
+  /* Fully-collapsed profile: everything (avatar, stats, bio, favourites) is
+     hidden, just this thin strip remains until expanded again. */
+  .profile-collapsed-bar {
+    @apply flex w-full items-center justify-between px-4 py-2.5 text-sm font-medium transition-colors duration-150;
+    border-bottom: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .profile-collapsed-bar:hover {
     color: var(--foreground);
     background: var(--surface-2);
   }
 
+  /* Matches real game box-art proportions (2:3, same ratio as .cover) instead
+     of a square crop, and is sized up a bit from the original 96px square. */
   .profile-fav-game {
-    @apply h-16 w-16 shrink-0 overflow-hidden rounded-lg transition-transform duration-150;
+    @apply relative aspect-[2/3] w-28 shrink-0 overflow-hidden rounded-lg transition-transform duration-150;
     background: var(--surface-2);
     border: 1px solid var(--border);
   }
@@ -636,29 +772,73 @@ body {
     @apply h-full w-full object-cover;
   }
 
-  /* ---- View tabs (Instagram's Posts/Saved/Tagged, repurposed) ---- */
-  .view-tabs {
-    @apply flex gap-6 px-4;
-    border-bottom: 1px solid var(--border);
+  .profile-fav-empty {
+    @apply flex items-center justify-center text-2xl font-light;
+    background: transparent;
+    border: 1px dashed var(--border-strong);
+    color: var(--muted-2);
   }
-
-  .view-tab {
-    @apply flex items-center gap-2 border-b-2 border-transparent py-3 text-sm font-medium transition-colors duration-150;
-    color: var(--muted);
-  }
-  .view-tab:hover {
-    color: var(--foreground);
-  }
-  .view-tab-active {
+  .profile-fav-empty:hover {
     color: var(--foreground);
     border-color: var(--foreground);
   }
 
+  .profile-fav-slot {
+    @apply relative;
+  }
+
+  /* Hidden until the slot is hovered (or its menu is already open) - "show 3
+     dots on hover" per the ask, rather than cluttering every card always. */
+  .profile-fav-menu-btn {
+    @apply absolute left-1 top-1 z-10 flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold opacity-0 transition-opacity duration-150;
+    background: var(--overlay);
+    color: var(--foreground);
+    border: 1px solid var(--border-strong);
+    backdrop-filter: blur(4px);
+  }
+  .profile-fav-slot:hover .profile-fav-menu-btn,
+  .profile-fav-menu-btn[data-open="true"] {
+    opacity: 1;
+  }
+
+  .profile-fav-menu {
+    @apply absolute left-1 top-8 z-20 w-32 space-y-1 rounded-xl p-1.5 shadow-lg;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+  }
+  .profile-fav-menu button {
+    @apply w-full rounded-lg px-2.5 py-1.5 text-left text-xs transition-colors duration-150;
+    color: var(--foreground);
+  }
+  .profile-fav-menu button:hover {
+    background: var(--surface-2);
+  }
+
+  /* ---- View tabs (Instagram's Posts/Saved/Tagged, repurposed) ---- */
+  .view-tabs {
+    @apply flex justify-center gap-2 px-4;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .view-tab {
+    @apply flex items-center gap-2 rounded-t-lg border-b-2 border-transparent px-3 py-2.5 text-sm font-medium transition-colors duration-150;
+    color: var(--muted);
+  }
+  .view-tab:hover {
+    color: var(--foreground);
+    background: var(--surface-2);
+  }
+  .view-tab-active {
+    color: var(--foreground);
+    border-color: var(--foreground);
+    background: var(--surface-2);
+    font-weight: 700;
+  }
+
   /* ---- Workspace shell (the unified main page) ---- */
   .workspace-shell {
-    @apply mx-auto flex w-full;
-    max-width: 1600px;
-    height: calc(100vh - 65px); /* ~ the navbar's rendered height */
+    @apply flex w-full;
+    height: calc(100vh - 45px); /* ~ the (now much thinner) signed-in navbar's rendered height */
   }
 
   .workspace-main {
@@ -689,5 +869,38 @@ body {
     .workspace-content {
       overflow-y: visible;
     }
+  }
+
+  /* ---- Theme switcher ---- */
+  .theme-switcher-toggle {
+    @apply fixed bottom-4 right-4 z-[90] flex h-11 w-11 items-center justify-center rounded-full text-lg shadow-lg transition-transform duration-150;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+  }
+  .theme-switcher-toggle:hover {
+    transform: scale(1.06);
+  }
+
+  .theme-switcher-menu {
+    @apply fixed bottom-[4.25rem] right-4 z-[90] w-48 space-y-1 rounded-2xl p-2 shadow-lg;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+  }
+
+  .theme-switcher-option {
+    @apply flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-sm transition-colors duration-150;
+    color: var(--foreground);
+  }
+  .theme-switcher-option:hover {
+    background: var(--surface-2);
+  }
+  .theme-switcher-option[data-active="true"] {
+    background: var(--surface-2);
+    font-weight: 600;
+  }
+
+  .theme-switcher-swatch {
+    @apply h-5 w-5 shrink-0 rounded-full;
+    border: 1px solid var(--border-strong);
   }
 }

@@ -11,21 +11,31 @@ export function LibraryGrid({
     rows,
     onOpenPreview,
     highlightedRowId,
+    showStatusIcon = true,
+    hasAnyRows = true,
 }: {
     rows: LibraryRow[];
     onOpenPreview?: (igdbId: number) => void;
     highlightedRowId?: string | null;
+    showStatusIcon?: boolean;
+    //False only when the library is genuinely empty (not just filtered/searched
+    //down to nothing) - swaps the generic empty state for an onboarding one.
+    hasAnyRows?: boolean;
 }) {
     if (rows.length === 0) {
-        return (
-            <div className="empty-state mt-6">
+        return hasAnyRows ? (
+            <div className="empty-state mt-3">
                 No games match. Try a different search or filter.
+            </div>
+        ) : (
+            <div className="empty-state mt-3">
+                Your library is empty. Use the Search tab to find and add games.
             </div>
         );
     }
 
     return (
-        <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-8">
+        <div className="card-auto-grid mt-3">
             {rows.map((row) => {
                 const highlighted = highlightedRowId === row.id;
                 const cover = (
@@ -37,7 +47,7 @@ export function LibraryGrid({
                                 No Cover
                             </div>
                         )}
-                        <StatusBadge status={row.status} />
+                        {showStatusIcon && <StatusBadge status={row.status} />}
                     </div>
                 );
                 const title = <div className="mt-2 truncate text-sm font-medium">{row.title}</div>;

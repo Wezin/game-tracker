@@ -130,10 +130,8 @@ export function GameSearchResults({
     const showEmpty = hasSearched && !loading && !error && games.length === 0;
 
     return (
-        <div className="page max-w-6xl">
-            <h1 className="page-title">Search Games</h1>
-
-            <div className="mt-6 max-w-xl">
+        <div>
+            <div className="max-w-xl">
                 <label htmlFor="game-search" className="field-label">Game name</label>
                 <input
                     id="game-search"
@@ -149,7 +147,7 @@ export function GameSearchResults({
                 </p>
             </div>
 
-            <div className="mt-8 min-h-32">
+            <div className="mt-3 min-h-32">
                 {showBrowse ? (
                     <>
                         <h2 className="section-title">Highly rated</h2>
@@ -162,7 +160,7 @@ export function GameSearchResults({
                             </div>
                         )}
                         {!browseError && (
-                            <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-6" style={{ opacity: browseLoading ? 0.5 : 1 }}>
+                            <div className="card-auto-grid mt-4" style={{ opacity: browseLoading ? 0.5 : 1 }}>
                                 {browseGames.map((g) => (
                                     <GameResultCard key={g.id} game={g} signedIn={signedIn} onAdded={onGameAdded} />
                                 ))}
@@ -192,7 +190,7 @@ export function GameSearchResults({
                         )}
 
                         {!loading && !error && games.length > 0 && (
-                            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-6">
+                            <div className="card-auto-grid">
                                 {games.map((g) => (
                                     <GameResultCard key={g.id} game={g} signedIn={signedIn} onAdded={onGameAdded} />
                                 ))}

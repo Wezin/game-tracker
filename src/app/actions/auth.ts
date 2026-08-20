@@ -80,5 +80,5 @@ export async function signOutAction() {
         headers: await headers(),
     });
 
-    redirect("/home");
+    redirect("/sign-in");
 }

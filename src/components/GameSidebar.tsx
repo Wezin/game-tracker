@@ -1,37 +1,84 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ActivityMessage } from "./ActivityMessage";
+import { SortSelect } from "./SortSelect";
 import { STATUS_ICON, STATUS_FG_VAR } from "./StatusPill";
-import { LIBRARY_STATUS_FILTERS } from "@/lib/librarySort";
+import { compareLibraryRows, type LibrarySortKey, type SortDir } from "@/lib/librarySort";
 import type { LibraryRow } from "./LibraryTable";
 import type { Activity, Game } from "@prisma/client";
 
 export type SidebarActivity = Pick<Activity, "id" | "type" | "status"> & { game: Pick<Game, "igdbId" | "title"> };
 
+const WIDTH_STORAGE_KEY = "library-sidebar-width";
+const DEFAULT_WIDTH = 256;
+const MIN_WIDTH = 200;
+
 //Steam-library-style persistent sidebar: the same `rows` the Library tab
-//renders, just as a compact scrollable list. Single-click focuses the game in
-//the Library tab (see MainWorkspace's focusRequest wiring); double-click opens
-//the Game Preview directly. Collapses to a thin rail via its own local state.
+//renders, just as a compact scrollable list, sorted/searched by the exact
+//same shared search/sortKey/sortDir MainWorkspace also hands to LibraryView -
+//one set of controls for both, not two. Single-click focuses the game in the
+//Library tab (see MainWorkspace's focusRequest wiring); double-click opens
+//the Game Preview directly. Collapses to a thin rail, and its width can be
+//dragged wider/narrower (capped at half the window width) - both entirely
+//local state, since the main content's card grid reflows on its own via CSS
+//(see .card-auto-grid) without needing to know the sidebar's exact width.
 export function GameSidebar({
     rows,
-    statusFilter,
-    onStatusFilterChange,
+    search,
+    onSearchChange,
+    sortKey,
+    sortDir,
+    onSetSort,
     activity,
     userName,
     onFocusGame,
     onOpenPreview,
 }: {
     rows: LibraryRow[];
-    statusFilter: string;
-    onStatusFilterChange: (value: string) => void;
+    search: string;
+    onSearchChange: (value: string) => void;
+    sortKey: LibrarySortKey;
+    sortDir: SortDir;
+    onSetSort: (key: LibrarySortKey, dir: SortDir) => void;
     activity: SidebarActivity[];
     userName: string | null;
     onFocusGame: (row: LibraryRow) => void;
     onOpenPreview: (igdbId: number) => void;
 }) {
     const [collapsed, setCollapsed] = useState(false);
-    const [search, setSearch] = useState("");
+    const [width, setWidth] = useState(DEFAULT_WIDTH);
+    const [resizing, setResizing] = useState(false);
+
+    //Restore the saved width after mount only, so SSR/first client render both
+    //use DEFAULT_WIDTH and stay in sync (no hydration mismatch warning).
+    useEffect(() => {
+        const saved = Number(window.localStorage.getItem(WIDTH_STORAGE_KEY));
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is only readable client-side
+        if (Number.isFinite(saved) && saved > 0) setWidth(saved);
+    }, []);
+
+    function handleResizeStart(e: React.MouseEvent) {
+        e.preventDefault();
+        setResizing(true);
+        const startX = e.clientX;
+        const startWidth = width;
+        const maxWidth = window.innerWidth / 2; // "only half way through the screen"
+        let latest = startWidth;
+
+        function onMove(moveEvent: MouseEvent) {
+            latest = Math.min(maxWidth, Math.max(MIN_WIDTH, startWidth + (moveEvent.clientX - startX)));
+            setWidth(latest);
+        }
+        function onUp() {
+            setResizing(false);
+            window.removeEventListener("mousemove", onMove);
+            window.removeEventListener("mouseup", onUp);
+            window.localStorage.setItem(WIDTH_STORAGE_KEY, String(latest));
+        }
+        window.addEventListener("mousemove", onMove);
+        window.addEventListener("mouseup", onUp);
+    }
 
     if (collapsed) {
         return (
@@ -43,7 +90,7 @@ export function GameSidebar({
                     title="Expand library sidebar"
                     aria-label="Expand library sidebar"
                 >
-                    ▶
+                    »
                 </button>
             </div>
         );
@@ -51,12 +98,20 @@ export function GameSidebar({
 
     const term = search.trim().toLowerCase();
     const visibleRows = rows
-        .filter((r) => statusFilter === "ALL" || r.status === statusFilter)
         .filter((r) => !term || r.title.toLowerCase().includes(term))
-        .sort((a, b) => a.title.localeCompare(b.title));
+        .sort((a, b) => compareLibraryRows(a, b, sortKey, sortDir));
 
     return (
-        <aside className="sidebar">
+        <aside className="sidebar" style={{ width }}>
+            <div
+                role="separator"
+                aria-orientation="vertical"
+                aria-label="Resize library sidebar"
+                className="sidebar-resize-handle"
+                data-active={resizing}
+                onMouseDown={handleResizeStart}
+            />
+
             <div className="sidebar-header">
                 <span className="sidebar-title">Library</span>
                 <button
@@ -66,31 +121,23 @@ export function GameSidebar({
                     title="Collapse sidebar"
                     aria-label="Collapse sidebar"
                 >
-                    ◀
+                    «
                 </button>
-            </div>
-
-            <div className="sidebar-filters">
-                {LIBRARY_STATUS_FILTERS.map((f) => (
-                    <button
-                        key={f.value}
-                        type="button"
-                        className={`sidebar-filter-btn ${statusFilter === f.value ? "sidebar-filter-btn-active" : ""}`}
-                        onClick={() => onStatusFilterChange(f.value)}
-                    >
-                        {f.label}
-                    </button>
-                ))}
             </div>
 
             <div className="sidebar-search">
                 <input
                     value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Filter your games…"
+                    onChange={(e) => onSearchChange(e.target.value)}
+                    placeholder="Search your library…"
                     className="input py-1.5 text-xs"
-                    aria-label="Filter sidebar games"
+                    aria-label="Search your library"
                 />
+            </div>
+
+            <div className="sidebar-sort">
+                <span className="sidebar-title">Sort by</span>
+                <SortSelect sortKey={sortKey} sortDir={sortDir} onChange={onSetSort} />
             </div>
 
             <div className="sidebar-game-list">

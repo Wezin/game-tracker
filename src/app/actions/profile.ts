@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { requireCurrentUser } from "@/lib/currentUser";
 import { headers } from "next/headers";
 import { MIN_PASSWORD_LENGTH } from "@/lib/passwordPolicy";
+import { igdbResizeImageUrl } from "@/lib/igdb";
 
 export async function editAccount(formData: FormData){
     const newName = String(formData.get("newName") || "").trim();
@@ -106,6 +107,43 @@ export async function editAccount(formData: FormData){
     })
 
     redirect("/profile");
+}
+
+//Non-redirecting single-slot favourite edit, for the profile header's inline
+//3-dot menu (Change/Remove) - the original editAccount above replaces all 5
+//slots at once from a full form and still powers /profile/edit; this is the
+//same underlying data, just one slot at a time, for the header's flow.
+//Passing a gameId already favourited in another slot *moves* it here (a
+//FavouriteGame row is unique per (userId, gameId), so it has to be cleared
+//from its old slot first) rather than erroring - matches how a person would
+//expect dragging/re-picking a favourite to behave.
+export async function setFavouriteGame(position: number, gameId: string | null) {
+    if (!Number.isInteger(position) || position < 1 || position > 5) {
+        throw new Error("Invalid position");
+    }
+
+    const user = await requireCurrentUser();
+
+    if (!gameId) {
+        await prisma.favouriteGame.deleteMany({ where: { userId: user.id, position } });
+        return null;
+    }
+
+    const created = await prisma.$transaction(async (tx) => {
+        await tx.favouriteGame.deleteMany({ where: { userId: user.id, gameId } });
+        await tx.favouriteGame.deleteMany({ where: { userId: user.id, position } });
+        return tx.favouriteGame.create({
+            data: { userId: user.id, gameId, position },
+            include: { game: true },
+        });
+    });
+
+    return {
+        id: created.id,
+        igdbId: created.game.igdbId,
+        title: created.game.title,
+        coverUrl: created.game.coverUrl ? igdbResizeImageUrl(created.game.coverUrl, "t_cover_big_2x") : null,
+    };
 }
 
 export async function changePassword(formData: FormData){
