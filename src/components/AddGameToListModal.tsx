@@ -19,11 +19,15 @@ export function AddGameToListModal({
     onClose: () => void;
 }) {
     const [busyGameId, setBusyGameId] = useState<string | null>(null);
+    const [error, setError] = useState<string | null>(null);
 
     async function handleAdd(row: LibraryRow) {
         setBusyGameId(row.gameId);
+        setError(null);
         try {
             await onAdd(row);
+        } catch {
+            setError("Couldn't add that game. Try again.");
         } finally {
             setBusyGameId(null);
         }
@@ -38,6 +42,9 @@ export function AddGameToListModal({
                 </div>
 
                 <div className="max-h-[70vh] overflow-y-auto p-4">
+                    {error && (
+                        <p className="mb-3 text-sm" style={{ color: "var(--status-backlog-fg)" }}>{error}</p>
+                    )}
                     {libraryRows.length === 0 ? (
                         <div className="empty-state">No games in your library yet</div>
                     ) : (

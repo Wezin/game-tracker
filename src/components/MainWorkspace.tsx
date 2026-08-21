@@ -130,7 +130,7 @@ export function MainWorkspace({
                     </div>
 
                     <div style={{ display: activeView === "search" ? "block" : "none" }} className="px-4 py-3">
-                        <GameSearchResults signedIn={!guest} onGameAdded={(row) => row && addRow(row)} />
+                        <GameSearchResults signedIn={!guest} onGameAdded={(row) => row && addRow(row)} onOpenPreview={handleOpenPreview} />
                     </div>
                 </div>
             </div>

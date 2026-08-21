@@ -14,12 +14,16 @@ const FULL_RESULTS_LIMIT = 50;
 export function GameSearchResults({
     signedIn,
     onGameAdded,
+    onOpenPreview,
 }: {
     signedIn: boolean;
     //Optional: lets the unified workspace splice a newly-added game straight
     //into its shared Library rows (sidebar/Library tab/header stats) without
     //a refetch. The standalone /games/search page just omits it.
     onGameAdded?: (row: LibraryRow | null) => void;
+    //Optional: lets the unified workspace open the in-page Game Preview
+    //instead of navigating to the standalone /games/[igdbId] route.
+    onOpenPreview?: (igdbId: number) => void;
 }) {
     const [query, setQuery] = useState("");
 
@@ -162,7 +166,7 @@ export function GameSearchResults({
                         {!browseError && (
                             <div className="card-auto-grid mt-4" style={{ opacity: browseLoading ? 0.5 : 1 }}>
                                 {browseGames.map((g) => (
-                                    <GameResultCard key={g.id} game={g} signedIn={signedIn} onAdded={onGameAdded} />
+                                    <GameResultCard key={g.id} game={g} signedIn={signedIn} onAdded={onGameAdded} onOpenPreview={onOpenPreview} />
                                 ))}
                             </div>
                         )}
@@ -192,7 +196,7 @@ export function GameSearchResults({
                         {!loading && !error && games.length > 0 && (
                             <div className="card-auto-grid">
                                 {games.map((g) => (
-                                    <GameResultCard key={g.id} game={g} signedIn={signedIn} onAdded={onGameAdded} />
+                                    <GameResultCard key={g.id} game={g} signedIn={signedIn} onAdded={onGameAdded} onOpenPreview={onOpenPreview} />
                                 ))}
                             </div>
                         )}

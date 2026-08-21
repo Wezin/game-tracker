@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { getGameDetail, removeUserGameFromLibrary } from "@/app/actions/library";
+import { getGameDetail } from "@/app/actions/library";
 import { useLibraryActionsContext } from "@/lib/workspaceActions";
 import { StatusSelect } from "./StatusSelect";
 import { DateCell } from "./DateCell";
@@ -101,11 +101,17 @@ export function GamePreviewModal({
         };
 
         onRemoveRow(existingRow);
-        void (ctx?.remove ?? removeUserGameFromLibrary)(effectiveUserGame.id).catch(() => {
-            //Best-effort - the library table already has its own confirm+revert
-            //flow for this exact mutation; a failure here just means the game
-            //reappears on next load, no need to duplicate that machinery here.
-        });
+        //Only guest mode needs an explicit persist call here - for a signed-in
+        //user (no guest-actions context) onRemoveRow above already calls the
+        //real removeUserGameFromLibrary itself, so calling it again would just
+        //hit an already-deleted row.
+        if (ctx?.remove) {
+            void ctx.remove(effectiveUserGame.id).catch(() => {
+                //Best-effort - the library table already has its own confirm+revert
+                //flow for this exact mutation; a failure here just means the game
+                //reappears on next load, no need to duplicate that machinery here.
+            });
+        }
     }
 
     return (
