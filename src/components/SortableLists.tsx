@@ -3,6 +3,7 @@
 import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { reorderLists, removeList } from "@/app/actions/lists";
+import { useListActionsContext } from "@/lib/workspaceActions";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { EmptyListsAdvertisement } from "./EmptyListsAdvertisement";
 
@@ -34,11 +35,15 @@ export function SortableLists({
     const [confirmingDeleteId, setConfirmingDeleteId] = useState<string | null>(null);
     const dragIndexRef = useRef<number | null>(null);
     const [, startTransition] = useTransition();
+    //No Provider (every route but the guest workspace) -> today's exact
+    //behaviour, unchanged.
+    const ctx = useListActionsContext();
+    const persistReorderLists = ctx?.reorderLists ?? reorderLists;
 
     function persistOrder(next: ListCardData[]) {
         startTransition(async () => {
             try {
-                await reorderLists(next.map((l) => l.id));
+                await persistReorderLists(next.map((l) => l.id));
             } catch {
                 //Reordering is low-stakes and rare enough that a silent no-op on
                 //failure (order just reverts next page load) is fine here.

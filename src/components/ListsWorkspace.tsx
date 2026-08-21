@@ -5,6 +5,7 @@ import { SortableLists, type ListCardData } from "./SortableLists";
 import { ListDetailEditor } from "./ListDetailEditor";
 import { CreateListModal } from "./CreateListModal";
 import { getListDetail, createListInline, removeListInline } from "@/app/actions/lists";
+import { useListActionsContext } from "@/lib/workspaceActions";
 import type { LibraryRow } from "./LibraryTable";
 
 type ListDetail = NonNullable<Awaited<ReturnType<typeof getListDetail>>>;
@@ -26,13 +27,19 @@ export function ListsWorkspace({
     const [listDetail, setListDetail] = useState<ListDetail | null>(null);
     const [loadingDetail, setLoadingDetail] = useState(false);
     const [showCreateModal, setShowCreateModal] = useState(false);
+    //No Provider (every route but the guest workspace) -> today's exact
+    //behaviour, unchanged.
+    const ctx = useListActionsContext();
+    const persistGetDetail = ctx?.getDetail ?? getListDetail;
+    const persistCreateList = ctx?.createList ?? createListInline;
+    const persistRemoveList = ctx?.removeList ?? removeListInline;
 
     async function openList(id: string) {
         setSelectedListId(id);
         setLoadingDetail(true);
         setListDetail(null);
         try {
-            const detail = await getListDetail(id);
+            const detail = await persistGetDetail(id);
             setListDetail(detail);
         } finally {
             setLoadingDetail(false);
@@ -45,7 +52,7 @@ export function ListsWorkspace({
     }
 
     async function handleCreate(name: string, description: string) {
-        const newList = await createListInline(name, description);
+        const newList = await persistCreateList(name, description);
         setLists((prev) => [...prev, newList]);
         setShowCreateModal(false);
         await openList(newList.id);
@@ -55,7 +62,7 @@ export function ListsWorkspace({
         //Confirmation already happened in SortableLists (ConfirmDialog) before
         //onDelete is even called - no need to ask twice.
         setLists((prev) => prev.filter((l) => l.id !== listId));
-        void removeListInline(listId).catch(() => {
+        void persistRemoveList(listId).catch(() => {
             //Low-stakes - matches SortableLists' own reorder-failure tolerance;
             //worst case it reappears next load.
         });

@@ -106,7 +106,7 @@ export async function editAccount(formData: FormData){
 
     })
 
-    redirect("/profile");
+    redirect("/");
 }
 
 //Non-redirecting single-slot favourite edit, for the profile header's inline
@@ -155,16 +155,16 @@ export async function changePassword(formData: FormData){
     const reqHeaders = await headers();
 
     if(!oldPassword){ //old password requred for changing password
-        redirect("/profile/edit/password?error=missing_current_password");
+        redirect("/profile/edit?pwError=missing_current_password");
     }
     if(!newPassword || newPassword.length < MIN_PASSWORD_LENGTH){
-        redirect("/profile/edit/password?error=password_too_short");
+        redirect("/profile/edit?pwError=password_too_short");
     }
     if(newPassword !== confirmNewPassword){
-        redirect("/profile/edit/password?error=password_mismatch");
+        redirect("/profile/edit?pwError=password_mismatch");
     }
     if(newPassword === oldPassword){
-        redirect("/profile/edit/password?error=same_password");
+        redirect("/profile/edit?pwError=same_password");
     }
 
     try {
@@ -177,9 +177,9 @@ export async function changePassword(formData: FormData){
         });
     } catch {
         //Wrong current password, etc - don't let this throw to the error boundary.
-        redirect("/profile/edit/password?error=change_password_failed");
+        redirect("/profile/edit?pwError=change_password_failed");
     }
 
-    redirect("/profile/edit/password?success=1");
+    redirect("/profile/edit?pwSuccess=1");
 }
 

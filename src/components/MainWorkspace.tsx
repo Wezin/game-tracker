@@ -3,11 +3,14 @@
 import { useMemo, useState } from "react";
 import { GameSidebar, type SidebarActivity } from "./GameSidebar";
 import { ProfileHeader, type FavouriteGameData } from "./ProfileHeader";
+import { GuestProfilePromo } from "./GuestProfilePromo";
 import { ViewTabs, type WorkspaceView } from "./ViewTabs";
 import { LibraryView, useLibraryRows, useLibrarySearchSort, type FocusRequest } from "./LibraryView";
 import { ListsWorkspace } from "./ListsWorkspace";
 import { GameSearchResults } from "./GameSearchResults";
 import { GamePreviewModal } from "./GamePreviewModal";
+import { LibraryActionsProvider, ListActionsProvider } from "@/lib/workspaceActions";
+import { useGuestActivityLog, useGuestLibraryActions, useGuestListsActions } from "@/lib/guestWorkspace";
 import type { LibraryRow } from "./LibraryTable";
 import type { ListCardData } from "./SortableLists";
 
@@ -20,6 +23,7 @@ import type { ListCardData } from "./SortableLists";
 //stay mounted across tab switches (display:none, not unmounted) so that state
 //survives switching tabs.
 export function MainWorkspace({
+    guest = false,
     userName,
     userImage,
     bio,
@@ -28,6 +32,10 @@ export function MainWorkspace({
     initialLists,
     activity,
 }: {
+    //Guest Mode: same components, same props - only the source of the data
+    //below and the destination of every mutation changes. No Prisma writes,
+    //no persistence across a refresh; see src/lib/guestWorkspace.ts.
+    guest?: boolean;
     userName: string | null;
     userImage: string | null;
     bio: string | null;
@@ -36,11 +44,16 @@ export function MainWorkspace({
     initialLists: ListCardData[];
     activity: SidebarActivity[];
 }) {
-    const { rows, patchRow, removeRow, addRow } = useLibraryRows(initialRows);
+    const { rows, patchRow, removeRow, addRow } = useLibraryRows(initialRows, guest);
     const { search, setSearch, sortKey, sortDir, toggleSort, setSort } = useLibrarySearchSort();
     const [activeView, setActiveView] = useState<WorkspaceView>("library");
     const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
     const [previewIgdbId, setPreviewIgdbId] = useState<number | null>(null);
+
+    const guestActivityLog = useGuestActivityLog();
+    const guestLibraryActions = useGuestLibraryActions(rows, guestActivityLog.pushActivity);
+    const guestListActions = useGuestListsActions();
+    const effectiveActivity = guest ? guestActivityLog.activity : activity;
 
     const stats = useMemo(() => {
         let played = 0, backlog = 0, playing = 0;
@@ -61,7 +74,7 @@ export function MainWorkspace({
         setPreviewIgdbId(igdbId);
     }
 
-    return (
+    const content = (
         <div className="workspace-shell">
             <GameSidebar
                 rows={rows}
@@ -70,24 +83,28 @@ export function MainWorkspace({
                 sortKey={sortKey}
                 sortDir={sortDir}
                 onSetSort={setSort}
-                activity={activity}
-                userName={userName}
+                activity={effectiveActivity}
+                userName={guest ? "You" : userName}
                 onFocusGame={handleFocusGame}
                 onOpenPreview={handleOpenPreview}
             />
 
             <div className="workspace-main">
-                <ProfileHeader
-                    userName={userName}
-                    userImage={userImage}
-                    bio={bio}
-                    favourites={favourites}
-                    libraryRows={rows}
-                    playedCount={stats.played}
-                    backlogCount={stats.backlog}
-                    playingCount={stats.playing}
-                    onOpenPreview={handleOpenPreview}
-                />
+                {guest ? (
+                    <GuestProfilePromo />
+                ) : (
+                    <ProfileHeader
+                        userName={userName}
+                        userImage={userImage}
+                        bio={bio}
+                        favourites={favourites}
+                        libraryRows={rows}
+                        playedCount={stats.played}
+                        backlogCount={stats.backlog}
+                        playingCount={stats.playing}
+                        onOpenPreview={handleOpenPreview}
+                    />
+                )}
 
                 <ViewTabs active={activeView} onChange={setActiveView} />
 
@@ -113,7 +130,7 @@ export function MainWorkspace({
                     </div>
 
                     <div style={{ display: activeView === "search" ? "block" : "none" }} className="px-4 py-3">
-                        <GameSearchResults signedIn onGameAdded={(row) => row && addRow(row)} />
+                        <GameSearchResults signedIn={!guest} onGameAdded={(row) => row && addRow(row)} />
                     </div>
                 </div>
             </div>
@@ -129,5 +146,17 @@ export function MainWorkspace({
                 />
             )}
         </div>
+    );
+
+    //Only the guest workspace renders a Provider - every leaf component that
+    //persists a mutation falls back to the real server action when it finds
+    //none (see workspaceActions.ts), so the authenticated path needs nothing
+    //extra here at all.
+    if (!guest) return content;
+
+    return (
+        <LibraryActionsProvider value={guestLibraryActions}>
+            <ListActionsProvider value={guestListActions}>{content}</ListActionsProvider>
+        </LibraryActionsProvider>
     );
 }

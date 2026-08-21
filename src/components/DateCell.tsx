@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { updateUserGameDates } from "@/app/actions/library";
+import { useLibraryActionsContext } from "@/lib/workspaceActions";
 
 //Renders/edits one date field (dateStarted or dateFinished) on a library row.
 //Blank is always a valid value - this never auto-fills, only what the user sets.
@@ -18,6 +19,10 @@ export function DateCell({
 }) {
     const [, startTransition] = useTransition();
     const [saving, setSaving] = useState(false);
+    //No Provider (every route but the guest workspace) -> today's exact
+    //behaviour, unchanged.
+    const ctx = useLibraryActionsContext();
+    const persistDate = ctx?.updateDates ?? updateUserGameDates;
 
     const inputValue = value ? value.slice(0, 10) : "";
 
@@ -30,7 +35,7 @@ export function DateCell({
         setSaving(true);
         startTransition(async () => {
             try {
-                await updateUserGameDates(userGameId, field, next);
+                await persistDate(userGameId, field, next);
             } catch {
                 onChange(prev);
             } finally {

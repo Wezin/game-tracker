@@ -24,7 +24,11 @@ export type FocusRequest = { rowId: string; nonce: number };
 //Pulled into a hook so the unified workspace can lift the same rows up to
 //MainWorkspace (shared with the sidebar/header/preview) while the standalone
 ///library page can still just use it locally - one implementation either way.
-export function useLibraryRows(initialRows: LibraryRow[]) {
+//`guest` is an explicit param rather than reading the workspace-actions
+//Context (like every other leaf component here does) because this hook runs
+//directly inside MainWorkspace's own render, above where any Provider it
+//renders would be visible to useContext.
+export function useLibraryRows(initialRows: LibraryRow[], guest = false) {
     const [rows, setRows] = useState(initialRows);
     const [, startTransition] = useTransition();
 
@@ -38,6 +42,7 @@ export function useLibraryRows(initialRows: LibraryRow[]) {
 
     function removeRow(row: LibraryRow) {
         setRows((prev) => prev.filter((r) => r.id !== row.id)); //optimistic
+        if (guest) return; //nothing to persist - the optimistic removal above is the whole story
         startTransition(async () => {
             try {
                 await removeUserGameFromLibrary(row.id);

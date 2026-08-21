@@ -1,10 +1,19 @@
 import { editAccount } from "@/app/actions/profile";
 import { requireCurrentUser } from "@/lib/currentUser";
 import { prisma } from "@/lib/prisma";
-import Link from "next/link";
+import { Alert } from "@/components/Alert";
+import { ChangePasswordForm } from "./ChangePasswordForm";
+
+const PASSWORD_ERROR_MESSAGES: Record<string, string> = {
+    missing_current_password: "Enter your current password.",
+    password_too_short: "New password must be at least 12 characters.",
+    password_mismatch: "New passwords don't match.",
+    same_password: "New password must be different from your current password.",
+    change_password_failed: "Your current password is incorrect.",
+};
 
 export default async function editProfilePage(
-    { searchParams }: { searchParams: Promise<{ error?: string }>  }
+    { searchParams }: { searchParams: Promise<{ error?: string; pwError?: string; pwSuccess?: string }>  }
 ){
 
     const user = await requireCurrentUser();
@@ -42,18 +51,23 @@ export default async function editProfilePage(
     //Error messages
     const sp = await searchParams;
     const error = sp.error ?? null;
-    const errorMessage = 
-        error === "duplicate_fav" 
+    const errorMessage =
+        error === "duplicate_fav"
             ? "You can't pick the same game in more then one favourite slot."
             : error === "duplicate_pinned"
             ? "You can't pin the same list more then once"
             : null;
 
+    //Change Password section's own alert state - kept in a separate query-param
+    //namespace (pwError/pwSuccess) from the profile form's `error` above so the
+    //two forms on this page never show each other's stale messages.
+    const pwErrorMessage = sp.pwError ? (PASSWORD_ERROR_MESSAGES[sp.pwError] ?? "Something went wrong. Please try again.") : null;
+    const pwSuccess = sp.pwSuccess === "1";
+
     return(
         <div className="page max-w-3xl">
             <div className="page-header"> {/* Header */}
                 <h1 className="page-title">Edit Profile</h1>
-                <Link className="btn-text" href={"/profile/edit/password"}>Change Password</Link>
             </div>
 
             {errorMessage && ( // show only if error exists
@@ -127,6 +141,23 @@ export default async function editProfilePage(
                 <button type="submit" className="btn btn-primary">Submit</button>
             </form>
 
+            <div className="page-header mt-10">
+                <h2 className="page-title">Change Password</h2>
+            </div>
+
+            {pwSuccess && (
+                <div className="mt-4">
+                    <Alert kind="success">Your password has been updated.</Alert>
+                </div>
+            )}
+
+            {pwErrorMessage && (
+                <div className="mt-4">
+                    <Alert kind="error">{pwErrorMessage}</Alert>
+                </div>
+            )}
+
+            <ChangePasswordForm />
 
         </div>
 

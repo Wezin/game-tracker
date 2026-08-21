@@ -45,7 +45,15 @@ export function GameResultCard({
                 </div>
             </div>
             <div className="mt-3">
-                <QuickAddButtons igdbId={game.id} inLibrary={game.inLibrary} signedIn={signedIn} onAdded={onAdded} />
+                <QuickAddButtons
+                    igdbId={game.id}
+                    inLibrary={game.inLibrary}
+                    signedIn={signedIn}
+                    title={game.name}
+                    coverUrl={game.coverUrl}
+                    year={year}
+                    onAdded={onAdded}
+                />
             </div>
         </div>
     );

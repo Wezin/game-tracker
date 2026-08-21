@@ -29,7 +29,7 @@ export default function RootLayout({ //App layout function
 }) { //TypeScript for website
 
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <NavBar />

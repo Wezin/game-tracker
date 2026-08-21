@@ -255,6 +255,10 @@ export async function getGameDetail(igdbId: number) {
         coverUrl: game.coverUrl ? igdbResizeImageUrl(game.coverUrl, "t_1080p") : null,
         description: game.description ?? null,
         releaseDateLabel: game.releaseDate ? new Date(game.releaseDate).toDateString() : "Unknown",
+        //Guest quick-add (from the Game Preview, where there's no DB game cache
+        //to read a year back from) needs this as a plain number - the label
+        //above is display-only.
+        releaseYear: game.releaseDate ? new Date(game.releaseDate).getUTCFullYear() : null,
         userGame: userGame
             ? {
                 id: userGame.id,

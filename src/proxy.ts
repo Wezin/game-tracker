@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionCookie } from "better-auth/cookies";
 
-//Account-specific pages: a signed-out visitor should never see these, even briefly.
-const PROTECTED_PREFIXES = ["/library", "/lists", "/profile"];
+//Account-specific pages: a signed-out visitor should never see these, even
+//briefly. "/" is deliberately NOT here - it's the unified workspace, which
+//now renders a Guest Mode for signed-out visitors (see src/app/page.tsx)
+//instead of requiring a session. "/profile" itself is also excluded - it's
+//just a redirect stub to "/" with no data of its own.
+const PROTECTED_PREFIXES = ["/library", "/lists", "/profile/edit"];
 
 export function proxy(request: NextRequest) {
     const { pathname, search } = request.nextUrl;
@@ -24,5 +28,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-    matcher: ["/library/:path*", "/lists/:path*", "/profile/:path*"],
+    matcher: ["/library/:path*", "/lists/:path*", "/profile/edit/:path*"],
 };

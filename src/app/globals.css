@@ -757,6 +757,30 @@ body {
     background: var(--surface-2);
   }
 
+  /* Guest Mode's replacement for the header - reuses the status-backlog
+     red/accent tokens (already theme-aware across all 4 palettes) for a
+     tinted border+wash that stands out from the rest of the page without
+     reading as an error banner. */
+  .guest-promo {
+    @apply rounded-2xl px-6 py-5 text-center;
+    background: var(--status-backlog-bg);
+    border: 1px solid var(--status-backlog-fg);
+  }
+
+  .guest-promo-title {
+    @apply text-xl font-semibold;
+    color: var(--foreground);
+  }
+
+  .guest-promo-subtitle {
+    @apply mx-auto mt-2 max-w-xl text-sm;
+    color: var(--muted);
+  }
+
+  .guest-promo-actions {
+    @apply mt-4 flex items-center justify-center gap-3;
+  }
+
   /* Matches real game box-art proportions (2:3, same ratio as .cover) instead
      of a square crop, and is sized up a bit from the original 96px square. */
   .profile-fav-game {

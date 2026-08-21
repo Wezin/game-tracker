@@ -6,7 +6,7 @@ import { getCurrentUser } from "@/lib/currentUser";
 //HTML response - no client fetch, no flash of the wrong state.
 //
 //Signed-in users get almost nothing here - Library/Lists/Search/Profile/sign
-//out all moved into the unified /profile workspace (ViewTabs and
+//out all moved into the unified workspace at "/" (ViewTabs and
 //ProfileHeader). This is deliberately just a thin identity strip, not a nav.
 export default async function NavBar() {
     const user = await getCurrentUser();
@@ -14,7 +14,7 @@ export default async function NavBar() {
     if (user) {
         return (
             <header className="border-b py-3 text-center" style={{ background: "var(--overlay)" }}>
-                <Link href="/profile" className="text-sm font-bold tracking-tight">
+                <Link href="/" className="text-sm font-bold tracking-tight">
                     GameTracker
                 </Link>
             </header>

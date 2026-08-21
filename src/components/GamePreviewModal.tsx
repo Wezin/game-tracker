@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { getGameDetail, removeUserGameFromLibrary } from "@/app/actions/library";
+import { useLibraryActionsContext } from "@/lib/workspaceActions";
 import { StatusSelect } from "./StatusSelect";
 import { DateCell } from "./DateCell";
 import { QuickAddButtons } from "./QuickAddButtons";
@@ -34,6 +35,23 @@ export function GamePreviewModal({
     const [loading, setLoading] = useState(true);
     const [notFound, setNotFound] = useState(false);
     const [confirmingRemove, setConfirmingRemove] = useState(false);
+    const ctx = useLibraryActionsContext();
+
+    //getGameDetail always returns userGame: null for a guest (no session, so
+    //no DB row to find) - libraryRows is the actual source of truth for "is
+    //this in my library right now" for both guest and authenticated alike
+    //(the latter's local rows are already kept in sync, so preferring them
+    //here is harmless), so it takes priority over whatever the fetch returned.
+    const localRow = libraryRows.find((r) => r.igdbId === igdbId);
+    const effectiveUserGame: UserGameDetail | null = localRow
+        ? {
+            id: localRow.id,
+            gameId: localRow.gameId,
+            status: localRow.status,
+            dateStarted: localRow.dateStarted,
+            dateFinished: localRow.dateFinished,
+        }
+        : (detail?.userGame ?? null);
 
     //Resets to a loading state whenever igdbId changes (the modal is opened
     //for a different game before being unmounted/remounted), then fetches -
@@ -60,29 +78,30 @@ export function GamePreviewModal({
     }, [igdbId]);
 
     function patchUserGame(patch: Partial<UserGameDetail>) {
-        setDetail((d) => (d?.userGame ? { ...d, userGame: { ...d.userGame, ...patch } } : d));
-        if (detail?.userGame) onPatchRow(detail.userGame.id, patch);
+        //userGame no longer lives authoritatively in `detail` (see
+        //effectiveUserGame above) - onPatchRow updates the shared rows array,
+        //which is what effectiveUserGame actually derives from.
+        if (effectiveUserGame) onPatchRow(effectiveUserGame.id, patch);
     }
 
     function handleRemove() {
-        if (!detail?.userGame) return;
+        if (!effectiveUserGame) return;
 
-        const existingRow = libraryRows.find((r) => r.igdbId === igdbId) ?? {
-            id: detail.userGame.id,
-            gameId: detail.userGame.gameId,
+        const existingRow = localRow ?? {
+            id: effectiveUserGame.id,
+            gameId: effectiveUserGame.gameId,
             igdbId,
-            title: detail.title,
+            title: detail?.title ?? "",
             year: null,
-            status: detail.userGame.status,
-            dateStarted: detail.userGame.dateStarted,
-            dateFinished: detail.userGame.dateFinished,
-            coverUrl: detail.coverUrl,
+            status: effectiveUserGame.status,
+            dateStarted: effectiveUserGame.dateStarted,
+            dateFinished: effectiveUserGame.dateFinished,
+            coverUrl: detail?.coverUrl ?? null,
             createdAt: new Date().toISOString(),
         };
 
         onRemoveRow(existingRow);
-        setDetail((d) => (d ? { ...d, userGame: null } : d));
-        void removeUserGameFromLibrary(detail.userGame.id).catch(() => {
+        void (ctx?.remove ?? removeUserGameFromLibrary)(effectiveUserGame.id).catch(() => {
             //Best-effort - the library table already has its own confirm+revert
             //flow for this exact mutation; a failure here just means the game
             //reappears on next load, no need to duplicate that machinery here.
@@ -132,12 +151,12 @@ export function GamePreviewModal({
 
                                 <div>
                                     <div className="field-label">Status</div>
-                                    {detail.userGame ? (
+                                    {effectiveUserGame ? (
                                         <div className="flex flex-wrap items-center gap-4">
                                             <StatusSelect
-                                                userGameId={detail.userGame.id}
-                                                status={detail.userGame.status}
-                                                dateFinished={detail.userGame.dateFinished}
+                                                userGameId={effectiveUserGame.id}
+                                                status={effectiveUserGame.status}
+                                                dateFinished={effectiveUserGame.dateFinished}
                                                 onStatusChange={(status) => patchUserGame({ status })}
                                                 onDateFinishedChange={(dateFinished) => patchUserGame({ dateFinished })}
                                             />
@@ -150,45 +169,33 @@ export function GamePreviewModal({
                                             igdbId={igdbId}
                                             inLibrary={false}
                                             signedIn
+                                            title={detail.title}
+                                            coverUrl={detail.coverUrl}
+                                            year={detail.releaseYear}
                                             onAdded={(row) => {
-                                                if (!row) return;
-                                                onAddRow(row);
-                                                setDetail((d) =>
-                                                    d
-                                                        ? {
-                                                            ...d,
-                                                            userGame: {
-                                                                id: row.id,
-                                                                gameId: row.gameId,
-                                                                status: row.status,
-                                                                dateStarted: row.dateStarted,
-                                                                dateFinished: row.dateFinished,
-                                                            },
-                                                        }
-                                                        : d
-                                                );
+                                                if (row) onAddRow(row);
                                             }}
                                         />
                                     )}
                                 </div>
 
-                                {detail.userGame && (
+                                {effectiveUserGame && (
                                     <div className="grid max-w-xs grid-cols-2 gap-4">
                                         <div>
                                             <div className="field-label">Date Started</div>
                                             <DateCell
-                                                userGameId={detail.userGame.id}
+                                                userGameId={effectiveUserGame.id}
                                                 field="dateStarted"
-                                                value={detail.userGame.dateStarted}
+                                                value={effectiveUserGame.dateStarted}
                                                 onChange={(dateStarted) => patchUserGame({ dateStarted })}
                                             />
                                         </div>
                                         <div>
                                             <div className="field-label">Date Finished</div>
                                             <DateCell
-                                                userGameId={detail.userGame.id}
+                                                userGameId={effectiveUserGame.id}
                                                 field="dateFinished"
-                                                value={detail.userGame.dateFinished}
+                                                value={effectiveUserGame.dateFinished}
                                                 onChange={(dateFinished) => patchUserGame({ dateFinished })}
                                             />
                                         </div>

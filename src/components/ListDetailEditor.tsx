@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
 import { updateListDetails, reorderListItems, removeGamesFromList, addGameToListInline } from "@/app/actions/lists";
+import { useListActionsContext } from "@/lib/workspaceActions";
 import { AddGameToListModal } from "./AddGameToListModal";
 import type { LibraryRow } from "./LibraryTable";
 
@@ -49,6 +50,15 @@ export function ListDetailEditor({
 
     const [selectMode, setSelectMode] = useState(false);
     const [selectedGameIds, setSelectedGameIds] = useState<Set<string>>(new Set());
+    //No Provider (every route but the guest workspace) -> today's exact
+    //behaviour, unchanged.
+    const ctx = useListActionsContext();
+    const persistUpdateDetails = ctx?.updateDetails ?? updateListDetails;
+    const persistReorderItems = ctx?.reorderItems ?? reorderListItems;
+    const persistRemoveGames = ctx?.removeGames ?? removeGamesFromList;
+    //addGameToListInline only needs row.gameId - widened to take the whole row
+    //so the guest implementation can synthesize an item without a DB lookup.
+    const persistAddGame = ctx?.addGame ?? ((listId: string, row: LibraryRow) => addGameToListInline(listId, row.gameId));
 
     //Lets the unified workspace keep its Lists-tab summary card (name/count/
     //covers) in sync with whatever happens in here, without lifting `items`
@@ -86,7 +96,7 @@ export function ListDetailEditor({
         const order = items.map((i) => i.id);
         startTransition(async () => {
             try {
-                await reorderListItems(listId, order);
+                await persistReorderItems(listId, order);
             } catch {
                 //Low-stakes - order just reverts on next load if this fails.
             }
@@ -97,7 +107,7 @@ export function ListDetailEditor({
         e.preventDefault();
         setSaving(true);
         try {
-            await updateListDetails(listId, name, description);
+            await persistUpdateDetails(listId, name, description);
             setEditing(false);
         } catch {
             //Leave the form open so the user can retry.
@@ -122,7 +132,7 @@ export function ListDetailEditor({
         setSelectedGameIds(new Set());
         startTransition(async () => {
             try {
-                await removeGamesFromList(listId, gameIds);
+                await persistRemoveGames(listId, gameIds);
             } catch {
                 setItems((prev) => [...prev, ...removed]);
             }
@@ -130,7 +140,7 @@ export function ListDetailEditor({
     }
 
     async function handleAddGame(row: LibraryRow) {
-        const item = await addGameToListInline(listId, row.gameId);
+        const item = await persistAddGame(listId, row);
         setItems((prev) => (prev.some((i) => i.gameId === item.gameId) ? prev : [...prev, item]));
     }
 

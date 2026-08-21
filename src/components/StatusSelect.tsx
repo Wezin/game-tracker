@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import type { GameStatus } from "@prisma/client";
 import { updateUserGameStatus, updateUserGameDates } from "@/app/actions/library";
+import { useLibraryActionsContext } from "@/lib/workspaceActions";
 import { STATUS_LABEL, STATUS_ORDER, statusClassName } from "./StatusPill";
 
 function todayDateInputValue() {
@@ -32,6 +33,11 @@ export function StatusSelect({
     const [pickingDate, setPickingDate] = useState(false);
     const [, startTransition] = useTransition();
     const containerRef = useRef<HTMLDivElement | null>(null);
+    //No Provider (every route but the guest workspace) -> today's exact
+    //behaviour, unchanged.
+    const ctx = useLibraryActionsContext();
+    const persistStatus = ctx?.updateStatus ?? updateUserGameStatus;
+    const persistDate = ctx?.updateDates ?? updateUserGameDates;
 
     useEffect(() => {
         if (!menuOpen && !showPrompt) return;
@@ -55,7 +61,7 @@ export function StatusSelect({
         onStatusChange(nextStatus); //optimistic
         setBusy(true);
         try {
-            await updateUserGameStatus(userGameId, nextStatus);
+            await persistStatus(userGameId, nextStatus);
             if (shouldOfferDate) setShowPrompt(true);
         } catch {
             onStatusChange(status); //revert on failure
@@ -69,7 +75,7 @@ export function StatusSelect({
         onDateFinishedChange(value); //optimistic
         startTransition(async () => {
             try {
-                await updateUserGameDates(userGameId, "dateFinished", value);
+                await persistDate(userGameId, "dateFinished", value);
             } catch {
                 onDateFinishedChange(prev);
             }
