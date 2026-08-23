@@ -253,11 +253,15 @@ let popularPoolRequest: Promise<PopularGame[]> | null = null;
 //a second call and re-applies the popularity order (the `where id = (...)`
 //games lookup doesn't preserve input order).
 async function buildPopularPool(): Promise<PopularGame[]> {
-    const rankingBody =
-        `fields game_id,value; ` +
-        `where popularity_type = ${POPULARITY_TYPE_PLAYED}; ` +
-        `sort value desc; ` +
-        `limit ${POPULAR_POOL_SIZE};`;
+    //A single template literal, not several `+`-joined ones - every other
+    //query string in this file mixes in at least one runtime value (a search
+    //term, an id list), but every piece here is a compile-time constant.
+    //Verified live: Turbopack's production constant-folding of that specific
+    //multi-part `+` chain was silently dropping the "sort value desc; "
+    //segment, sending IGDB "...= 4limit 500;" and getting back a 400 Syntax
+    //Error - not a data/credentials issue at all. A single literal sidesteps
+    //that fold entirely.
+    const rankingBody = `fields game_id,value; where popularity_type = ${POPULARITY_TYPE_PLAYED}; sort value desc; limit ${POPULAR_POOL_SIZE};`;
     const ranking = (await igdbPost("popularity_primitives", rankingBody)) as { game_id: number; value: number }[];
     //IGDB legitimately returning zero popularity rows essentially never
     //happens in normal operation - treat it as a failure (throw) rather than
@@ -270,8 +274,23 @@ async function buildPopularPool(): Promise<PopularGame[]> {
         throw new Error("IGDB popularity_primitives returned no rows while building the popular-games pool");
     }
 
-    const rank = new Map(ranking.map((r, i) => [r.game_id, i]));
-    const ids = ranking.map((r) => r.game_id);
+    //A popularity_primitives row can dangle - game_id referencing a game IGDB
+    //has since deleted/merged out of its own catalogue - and comes back
+    //null/missing when that happens. Verified live: naively joining that into
+    //the `where id = (...)` list below produces a stray empty entry between
+    //commas ("1020,,1942"), which IGDB's parser rejects outright with a 400
+    //"Syntax Error" - taking the *entire* pool down over one bad row, and
+    //intermittently (only when the current top-500 snapshot happens to
+    //include a dangling reference), which is why this doesn't reproduce
+    //reliably in any one environment. Drop those rows before building either
+    //the id list or the rank lookup.
+    const validRanking = ranking.filter((r) => Number.isFinite(r.game_id));
+    if (validRanking.length === 0) {
+        throw new Error("IGDB popularity_primitives returned no rows with a usable game_id");
+    }
+
+    const rank = new Map(validRanking.map((r, i) => [r.game_id, i]));
+    const ids = validRanking.map((r) => r.game_id);
 
     const gamesBody =
         `fields id,name,first_release_date,cover.url,game_type; ` +
