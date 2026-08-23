@@ -1,16 +1,18 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
+  /* Soft cool off-white rather than flat pure white/black - gives cards a
+     surface to visibly sit on top of instead of blending into the page. */
+  --background: #f7f8fb;
   --surface: #ffffff;
-  --surface-2: #f7f7f7;
-  --foreground: #0a0a0a;
-  --muted: #6b6b6b;
-  --muted-2: #8a8a8a;
-  --border: rgba(10, 10, 10, 0.1);
-  --border-strong: rgba(10, 10, 10, 0.22);
-  --ring: rgba(10, 10, 10, 0.5);
-  --overlay: rgba(255, 255, 255, 0.7);
+  --surface-2: #eef1f6;
+  --foreground: #14161c;
+  --muted: #5b616e;
+  --muted-2: #8b909c;
+  --border: rgba(20, 22, 30, 0.08);
+  --border-strong: rgba(20, 22, 30, 0.18);
+  --ring: rgba(20, 22, 30, 0.42);
+  --overlay: rgba(247, 248, 251, 0.75);
 
   /* Status pill colours - light/pastel per status, dark readable text */
   --status-backlog-bg: #fde3e3;
@@ -33,8 +35,8 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --background: #060606;
-    --surface: #0e0e0e;
-    --surface-2: #131313;
+    --surface: #121212;
+    --surface-2: #1a1a1a;
     --foreground: #f5f5f5;
     --muted: #999999;
     --muted-2: #767676;
@@ -56,21 +58,22 @@
 
 /* Explicit theme choices (see ThemeSwitcher) - the attribute selector's
    specificity (0,1,1) deliberately beats the plain :root rules above (0,1,0),
-   in both the light default and the @media(prefers-color-scheme:dark) block,
-   so an explicit pick always wins over the system preference. No choice made
-   yet -> no [data-theme] attribute -> falls through to the system-driven
-   defaults above, unchanged. */
+   in both the light default and the @media(prefers-color-scheme:dark) block.
+   The blocking script in layout.tsx always sets [data-theme] before first
+   paint now (defaulting new visitors to "blue"), so the plain :root/
+   @media(prefers-color-scheme:dark) rules above only matter as a no-JS
+   fallback - kept in sync with the "white"/"black" blocks below for that case. */
 html[data-theme="white"] {
-  --background: #ffffff;
+  --background: #f7f8fb;
   --surface: #ffffff;
-  --surface-2: #f7f7f7;
-  --foreground: #0a0a0a;
-  --muted: #6b6b6b;
-  --muted-2: #8a8a8a;
-  --border: rgba(10, 10, 10, 0.1);
-  --border-strong: rgba(10, 10, 10, 0.22);
-  --ring: rgba(10, 10, 10, 0.5);
-  --overlay: rgba(255, 255, 255, 0.7);
+  --surface-2: #eef1f6;
+  --foreground: #14161c;
+  --muted: #5b616e;
+  --muted-2: #8b909c;
+  --border: rgba(20, 22, 30, 0.08);
+  --border-strong: rgba(20, 22, 30, 0.18);
+  --ring: rgba(20, 22, 30, 0.42);
+  --overlay: rgba(247, 248, 251, 0.75);
   --status-backlog-bg: #fde3e3;
   --status-backlog-fg: #b3261e;
   --status-playing-bg: #fde3c8;
@@ -83,8 +86,8 @@ html[data-theme="white"] {
 
 html[data-theme="black"] {
   --background: #060606;
-  --surface: #0e0e0e;
-  --surface-2: #131313;
+  --surface: #121212;
+  --surface-2: #1a1a1a;
   --foreground: #f5f5f5;
   --muted: #999999;
   --muted-2: #767676;
@@ -103,9 +106,9 @@ html[data-theme="black"] {
 }
 
 html[data-theme="gray"] {
-  --background: #232326;
+  --background: #202024;
   --surface: #2b2b2f;
-  --surface-2: #34343a;
+  --surface-2: #38383f;
   --foreground: #f2f2f4;
   --muted: #a5a5ad;
   --muted-2: #85858d;
@@ -465,6 +468,35 @@ body {
     @apply absolute left-0 top-full z-20 mt-1.5 w-40 space-y-1 rounded-xl p-1.5 shadow-lg;
     background: var(--surface);
     border: 1px solid var(--border-strong);
+  }
+
+  /* Anchors the dropdown from its right edge instead of its left - for
+     triggers pinned to a card's top-right corner (grid card status menu),
+     where a left-anchored menu would overflow off the card/grid edge. */
+  .status-menu-right {
+    left: auto;
+    right: 0;
+  }
+
+  /* Hover-revealed "..." status-change trigger for the library grid's cards
+     (see GridStatusMenu) - a fixed dark chip regardless of theme, since it
+     sits on top of unpredictable cover art rather than the app's own surface. */
+  .card-menu-trigger {
+    @apply flex cursor-pointer items-center justify-center rounded-full text-base leading-none;
+    background: rgba(0, 0, 0, 0.55);
+    color: #ffffff;
+    border: 1.5px solid rgba(255, 255, 255, 0.35);
+  }
+  .card-menu-trigger:hover:not(:disabled) {
+    background: rgba(0, 0, 0, 0.7);
+  }
+  .card-menu-trigger:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 2px;
+  }
+  .card-menu-trigger:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
   }
 
   .status-menu-item {

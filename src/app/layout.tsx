@@ -12,12 +12,17 @@ export const metadata: Metadata = { //exports defauly metadata(site info) for th
 //Applies a saved manual theme choice (see ThemeSwitcher) to <html> before
 //first paint - without this, the page would render in the system-preference
 //theme for a frame and then visibly snap to the saved one once React hydrates.
+//"blue" (Dark Blue) is the app's default look for first-time visitors - falls
+//back to it whenever nothing's saved yet, rather than deferring to the
+//system light/dark preference.
 const THEME_INIT_SCRIPT = `
 (function () {
   try {
-    var theme = localStorage.getItem("theme");
-    if (theme) document.documentElement.setAttribute("data-theme", theme);
-  } catch (e) {}
+    var theme = localStorage.getItem("theme") || "blue";
+    document.documentElement.setAttribute("data-theme", theme);
+  } catch (e) {
+    document.documentElement.setAttribute("data-theme", "blue");
+  }
 })();
 `;
 

@@ -28,6 +28,16 @@ export default async function SignInPage(
                 <span style={{ color: "var(--muted)" }}>Don&apos;t have an account? </span>
                 <Link className="btn-text" href={signUpHref}>Sign up</Link>
             </div>
+
+            <div className="mt-4 flex items-center gap-3" aria-hidden="true">
+                <div className="h-px flex-1" style={{ background: "var(--border)" }} />
+                <span className="text-xs uppercase tracking-wide" style={{ color: "var(--muted-2)" }}>or</span>
+                <div className="h-px flex-1" style={{ background: "var(--border)" }} />
+            </div>
+
+            <Link href="/" className="btn btn-ghost btn-sm mt-4 w-full">
+                Continue as guest
+            </Link>
         </div>
     );
 }

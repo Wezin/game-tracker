@@ -275,6 +275,7 @@ export function LibraryView({
             ) : (
                 <LibraryGrid
                     rows={pageRows}
+                    onPatchRow={onPatchRow}
                     onOpenPreview={onOpenPreview}
                     highlightedRowId={highlightedRowId}
                     showStatusIcon={showStatusIcon}

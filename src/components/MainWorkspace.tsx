@@ -46,7 +46,9 @@ export function MainWorkspace({
 }) {
     const { rows, patchRow, removeRow, addRow } = useLibraryRows(initialRows, guest);
     const { search, setSearch, sortKey, sortDir, toggleSort, setSort } = useLibrarySearchSort();
-    const [activeView, setActiveView] = useState<WorkspaceView>("library");
+    //Guest Mode starts on Search - a signed-out visitor has no library yet,
+    //so Search is the useful first thing to see instead of an empty Library tab.
+    const [activeView, setActiveView] = useState<WorkspaceView>(guest ? "search" : "library");
     const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
     const [previewIgdbId, setPreviewIgdbId] = useState<number | null>(null);
 
