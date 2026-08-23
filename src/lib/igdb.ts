@@ -259,7 +259,16 @@ async function buildPopularPool(): Promise<PopularGame[]> {
         `sort value desc; ` +
         `limit ${POPULAR_POOL_SIZE};`;
     const ranking = (await igdbPost("popularity_primitives", rankingBody)) as { game_id: number; value: number }[];
-    if (ranking.length === 0) return [];
+    //IGDB legitimately returning zero popularity rows essentially never
+    //happens in normal operation - treat it as a failure (throw) rather than
+    //a valid "no popular games" result. This matters a lot more than it looks:
+    //getPopularPool() below caches whatever this function resolves to for a
+    //full hour, so silently resolving to [] here would lock in an empty pool
+    //- with no error anywhere - for every visitor hitting that cache until it
+    //expires, instead of surfacing the problem and letting the next request retry.
+    if (ranking.length === 0) {
+        throw new Error("IGDB popularity_primitives returned no rows while building the popular-games pool");
+    }
 
     const rank = new Map(ranking.map((r, i) => [r.game_id, i]));
     const ids = ranking.map((r) => r.game_id);
@@ -270,7 +279,7 @@ async function buildPopularPool(): Promise<PopularGame[]> {
         `limit ${POPULAR_POOL_SIZE};`;
     const games = (await igdbPost("games", gamesBody)) as IgdbGameRow[];
 
-    return games
+    const pool = games
         .filter(isRealRelease)
         .sort((a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity))
         .map((g) => ({
@@ -279,6 +288,15 @@ async function buildPopularPool(): Promise<PopularGame[]> {
             firstReleaseDate: g.first_release_date ?? null,
             coverUrl: g.cover?.url ? igdbResizeImageUrl(g.cover.url, "t_cover_big_2x") : null,
         }));
+
+    //Same reasoning as above: 500 known-popular ids coming back with zero
+    //matching games indicates the lookup itself failed/mismatched, not that
+    //there are genuinely no popular games - don't cache that as success either.
+    if (pool.length === 0) {
+        throw new Error(`IGDB games lookup returned no matches for ${ids.length} popularity-ranked ids`);
+    }
+
+    return pool;
 }
 
 async function getPopularPool(): Promise<PopularGame[]> {
