@@ -53,7 +53,7 @@ export async function createListInline(name: string, description: string): Promi
         },
     });
 
-    return { id: newList.id, name: newList.name, itemCount: 0, covers: [] };
+    return { id: newList.id, name: newList.name, itemCount: 0, createdAt: newList.createdAt.toISOString(), covers: [] };
 }
 
 //Non-redirecting rename/re-describe, used by the list detail page's edit mode.
@@ -101,6 +101,7 @@ export async function getListDetail(listId: string) {
             igdbId: entry.game.igdbId,
             title: entry.game.title,
             coverUrl: entry.game.coverUrl ? igdbResizeImageUrl(entry.game.coverUrl, "t_cover_big_2x") : null,
+            createdAt: entry.createdAt.toISOString(),
         }));
 
     return {
@@ -222,6 +223,7 @@ export async function addGameToListInline(listId: string, gameId: string): Promi
         igdbId: item.game.igdbId,
         title: item.game.title,
         coverUrl: item.game.coverUrl ? igdbResizeImageUrl(item.game.coverUrl, "t_cover_big_2x") : null,
+        createdAt: item.createdAt.toISOString(),
     };
 }
 

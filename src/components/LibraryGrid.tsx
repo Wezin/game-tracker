@@ -3,12 +3,16 @@
 import Link from "next/link";
 import { StatusBadge } from "./StatusPill";
 import { GridStatusMenu } from "./GridStatusMenu";
+import { GridHoverInfo } from "./GridHoverInfo";
 import type { LibraryRow } from "./LibraryTable";
 
 //Purely presentational, like LibraryTable - LibraryView owns sort/filter/page.
-//Status is editable in-place via GridStatusMenu (hover the corner icon) when
-//onPatchRow is supplied; falls back to the plain read-only StatusBadge
-//otherwise, same as before.
+//Status is editable via the top-right GridStatusMenu, rating via the
+//bottom-left GridHoverInfo, both when onPatchRow is supplied (falls back to
+//a plain read-only StatusBadge for status otherwise - GridHoverInfo has the
+//same read-only fallback built in for rating). `showStatusIcon` no longer
+//gates whether editing works at all - it only controls whether both controls
+//stay always-visible or only reveal themselves on hover.
 export function LibraryGrid({
     rows,
     onPatchRow,
@@ -18,7 +22,7 @@ export function LibraryGrid({
     hasAnyRows = true,
 }: {
     rows: LibraryRow[];
-    //Optional: enables the hover "..." status-change menu on each card. Every
+    //Optional: enables the status/rating change menus on each card. Every
     //caller of LibraryGrid (via LibraryView) has this today, but it stays
     //optional so a purely read-only grid remains possible.
     onPatchRow?: (id: string, patch: Partial<LibraryRow>) => void;
@@ -45,10 +49,6 @@ export function LibraryGrid({
         <div className="card-auto-grid mt-3">
             {rows.map((row) => {
                 const highlighted = highlightedRowId === row.id;
-                //Plain read-only badge when there's no way to persist a change
-                //(onPatchRow absent) - GridStatusMenu needs it to apply the
-                //optimistic update the same way the table/preview do.
-                const canEditStatus = showStatusIcon && Boolean(onPatchRow);
                 const cover = (
                     <div className="cover cover-hover">
                         {row.coverUrl ? (
@@ -58,7 +58,6 @@ export function LibraryGrid({
                                 No Cover
                             </div>
                         )}
-                        {showStatusIcon && !canEditStatus && <StatusBadge status={row.status} />}
                     </div>
                 );
                 const title = <div className="mt-2 truncate text-sm font-medium">{row.title}</div>;
@@ -78,14 +77,28 @@ export function LibraryGrid({
                                 {title}
                             </Link>
                         )}
-                        {canEditStatus && onPatchRow && (
+
+                        {onPatchRow ? (
                             <GridStatusMenu
                                 userGameId={row.id}
                                 status={row.status}
                                 title={row.title}
+                                alwaysVisible={showStatusIcon}
                                 onStatusChange={(status) => onPatchRow(row.id, { status })}
                             />
+                        ) : (
+                            showStatusIcon && <StatusBadge status={row.status} />
                         )}
+
+                        <GridHoverInfo
+                            userGameId={row.id}
+                            status={row.status}
+                            rating={row.rating}
+                            review={row.review}
+                            title={row.title}
+                            alwaysVisible={showStatusIcon}
+                            onRatingChange={onPatchRow ? (rating) => onPatchRow(row.id, { rating }) : undefined}
+                        />
                     </div>
                 );
             })}

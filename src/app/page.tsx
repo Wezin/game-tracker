@@ -19,6 +19,7 @@ import { MainWorkspace } from "@/components/MainWorkspace";
 export default async function RootPage() {
     const user = await getCurrentUser();
 
+    //If user is guest
     if (!user) {
         return (
             <MainWorkspace
@@ -66,6 +67,14 @@ export default async function RootPage() {
         };
     });
 
+    //createdAt kept as an ISO string, not Activity's own Date type - matches
+    //every other timestamp already crossing this same boundary in this app
+    //(LibraryRow's dateStarted/dateFinished/createdAt).
+    const activity = activityList.map((entry) => ({
+        ...entry,
+        createdAt: entry.createdAt.toISOString(),
+    }));
+
     return (
         <MainWorkspace
             userName={user.name}
@@ -74,7 +83,7 @@ export default async function RootPage() {
             favourites={favourites}
             initialRows={rows}
             initialLists={listCards}
-            activity={activityList}
+            activity={activity}
         />
     );
 }

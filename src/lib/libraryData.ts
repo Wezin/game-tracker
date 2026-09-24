@@ -21,6 +21,8 @@ export async function getLibraryRows(userId: string): Promise<LibraryRow[]> {
         title: entry.game.title,
         year: entry.game.releaseDate ? new Date(entry.game.releaseDate).getUTCFullYear() : null,
         status: entry.status,
+        review: entry.review,
+        rating: entry.rating,
         dateStarted: entry.dateStarted ? entry.dateStarted.toISOString() : null,
         dateFinished: entry.dateFinished ? entry.dateFinished.toISOString() : null,
         coverUrl: entry.game.coverUrl ? igdbResizeImageUrl(entry.game.coverUrl, "t_cover_big_2x") : null,

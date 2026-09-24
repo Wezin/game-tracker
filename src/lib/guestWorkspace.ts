@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ActivityType, GameStatus } from "@prisma/client";
+import type { ActivityType, GameRating, GameStatus } from "@prisma/client";
 import type { LibraryRow } from "@/components/LibraryTable";
 import type { ListItemData } from "@/components/ListDetailEditor";
 import type { SidebarActivity } from "@/components/GameSidebar";
 import type { LibraryActions, ListActions } from "./workspaceActions";
+import { MAX_REVIEW_LENGTH } from "@/components/RatingPill";
 
 //Guest Mode's entire "database": everything below lives in React state/refs
 //for the lifetime of the tab and is never written to Prisma. MainWorkspace
@@ -19,13 +20,15 @@ export function useGuestActivityLog() {
     const [activity, setActivity] = useState<SidebarActivity[]>([]);
 
     const pushActivity = useCallback(
-        (entry: { type: ActivityType; status: GameStatus; igdbId: number; title: string }) => {
+        (entry: { type: ActivityType; status: GameStatus; rating?: GameRating | null; igdbId: number; title: string }) => {
             setActivity((prev) =>
                 [
                     {
                         id: `guest-activity-${Date.now()}-${Math.random().toString(36).slice(2)}`,
                         type: entry.type,
                         status: entry.status,
+                        rating: entry.rating ?? null,
+                        createdAt: new Date().toISOString(),
                         game: { igdbId: entry.igdbId, title: entry.title },
                     },
                     ...prev,
@@ -35,7 +38,11 @@ export function useGuestActivityLog() {
         []
     );
 
-    return { activity, pushActivity };
+    const removeActivity = useCallback((id: string) => {
+        setActivity((prev) => prev.filter((a) => a.id !== id));
+    }, []);
+
+    return { activity, pushActivity, removeActivity };
 }
 
 //`rows` is read via a ref (kept fresh every render) rather than a hook
@@ -43,7 +50,7 @@ export function useGuestActivityLog() {
 //no reason to re-render every Provider consumer just because the library grew.
 export function useGuestLibraryActions(
     rows: LibraryRow[],
-    pushActivity: (entry: { type: ActivityType; status: GameStatus; igdbId: number; title: string }) => void
+    pushActivity: (entry: { type: ActivityType; status: GameStatus; rating?: GameRating | null; igdbId: number; title: string }) => void
 ): LibraryActions {
     const rowsRef = useRef(rows);
     //Refs can't be written during render (React flags it) - syncing in an
@@ -67,6 +74,8 @@ export function useGuestLibraryActions(
                 status: status as GameStatus,
                 dateStarted: null,
                 dateFinished: null,
+                review: null,
+                rating: null,
                 coverUrl: meta?.coverUrl ?? null,
                 createdAt: new Date().toISOString(),
             };
@@ -89,9 +98,32 @@ export function useGuestLibraryActions(
         return { [field]: value };
     }, []);
 
+    //Mirrors the real action's own trim/null/length-check rules so guest
+    //browsing behaves identically - just without a database behind it. Also
+    //mirrors its activity-logging rule: only a genuine change to a real
+    //rating value gets logged, never a same-value re-save or a clear.
+    const updateRatingReview = useCallback<LibraryActions["updateRatingReview"]>(
+        async (userGameId, review, ratingInput) => {
+            const cleanReview = review?.trim() || null;
+            if (cleanReview && cleanReview.length > MAX_REVIEW_LENGTH) throw new Error("Review is too long");
+            const rating = ratingInput as GameRating | null;
+
+            const row = rowsRef.current.find((r) => r.id === userGameId);
+            if (row && rating !== null && rating !== row.rating) {
+                pushActivity({ type: "RATING_CHANGE", status: row.status, rating, igdbId: row.igdbId, title: row.title });
+            }
+
+            return { rating, review: cleanReview };
+        },
+        [pushActivity]
+    );
+
     const remove = useCallback<LibraryActions["remove"]>(async () => {}, []);
 
-    return useMemo(() => ({ quickAdd, updateStatus, updateDates, remove }), [quickAdd, updateStatus, updateDates, remove]);
+    return useMemo(
+        () => ({ quickAdd, updateStatus, updateDates, updateRatingReview, remove }),
+        [quickAdd, updateStatus, updateDates, updateRatingReview, remove]
+    );
 }
 
 type GuestList = {
@@ -99,6 +131,7 @@ type GuestList = {
     name: string;
     description: string;
     createdAtLabel: string;
+    createdAt: string; // ISO - separate from the display-only createdAtLabel, needed for the "newest/oldest created" list sort
     items: ListItemData[];
 };
 
@@ -113,14 +146,16 @@ export function useGuestListsActions(): ListActions {
         const trimmedName = name.trim();
         if (!trimmedName) throw new Error("Invalid title");
         const id = `guest-list-${crypto.randomUUID()}`;
+        const now = new Date();
         store.current.set(id, {
             id,
             name: trimmedName,
             description: description.trim(),
-            createdAtLabel: new Date().toDateString(),
+            createdAtLabel: now.toDateString(),
+            createdAt: now.toISOString(),
             items: [],
         });
-        return { id, name: trimmedName, itemCount: 0, covers: [] };
+        return { id, name: trimmedName, itemCount: 0, createdAt: now.toISOString(), covers: [] };
     }, []);
 
     const getDetail = useCallback<ListActions["getDetail"]>(async (listId) => {
@@ -144,6 +179,7 @@ export function useGuestListsActions(): ListActions {
             igdbId: row.igdbId,
             title: row.title,
             coverUrl: row.coverUrl,
+            createdAt: new Date().toISOString(),
         };
         list.items = [...list.items, item];
         return item;
@@ -174,8 +210,17 @@ export function useGuestListsActions(): ListActions {
     //own already-optimistic `lists` array, so there's nothing to persist here.
     const reorderLists = useCallback<ListActions["reorderLists"]>(async () => {}, []);
 
+    //Mirrors the real removeUserGameFromLibrary's own ListItem cleanup (see
+    //its comment in actions/library.ts) - called directly by MainWorkspace
+    //when a game leaves the guest library, not through a leaf component.
+    const removeGameFromAllLists = useCallback<ListActions["removeGameFromAllLists"]>((gameId) => {
+        store.current.forEach((list) => {
+            list.items = list.items.filter((i) => i.gameId !== gameId);
+        });
+    }, []);
+
     return useMemo(
-        () => ({ getDetail, createList, removeList, addGame, updateDetails, reorderItems, removeGames, reorderLists }),
-        [getDetail, createList, removeList, addGame, updateDetails, reorderItems, removeGames, reorderLists]
+        () => ({ getDetail, createList, removeList, addGame, updateDetails, reorderItems, removeGames, reorderLists, removeGameFromAllLists }),
+        [getDetail, createList, removeList, addGame, updateDetails, reorderItems, removeGames, reorderLists, removeGameFromAllLists]
     );
 }

@@ -11,6 +11,8 @@ const SORT_OPTIONS: { key: LibrarySortKey; dir: SortDir; label: string }[] = [
     { key: "year", dir: "desc", label: "Year (Newest)" },
     { key: "year", dir: "asc", label: "Year (Oldest)" },
     { key: "status", dir: "asc", label: "Status" },
+    { key: "rating", dir: "asc", label: "Rating (Best First)" },
+    { key: "rating", dir: "desc", label: "Rating (Worst First)" },
     { key: "dateStarted", dir: "desc", label: "Date Started (Newest)" },
     { key: "dateStarted", dir: "asc", label: "Date Started (Oldest)" },
     { key: "dateFinished", dir: "desc", label: "Date Finished (Newest)" },

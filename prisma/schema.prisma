@@ -21,6 +21,23 @@ enum GameStatus {
   PLATINUMED
 }
 
+//Game Rating
+enum GameRating {
+  A_PLUS
+  A
+  A_MINUS
+  B_PLUS
+  B
+  B_MINUS
+  C_PLUS
+  C
+  C_MINUS
+  D_PLUS
+  D
+  D_MINUS
+  F
+}
+
 //User database table
 model User {
   id String @id @default(cuid()) //primary key (prisma auot generates uniquie string id)
@@ -127,6 +144,10 @@ model UserGame {
   platform String? //optional platform specification string
   hoursPlayed Int @default(0) // Number of hours played (default to 0)
   progressPct Int @default(0) //Progress percentage (default to 0)
+  
+  review String? //Game Review
+  rating GameRating? //Game Rating (optional, user-editable)
+  
   dateStarted DateTime? //when the user started playing (optional, user-editable)
   dateFinished DateTime? //when the user finished/platinumed (optional, user-editable - never auto-set)
 
@@ -208,7 +229,8 @@ model PinnedList {
 
 enum ActivityType {
   LIBRARY_ADD //first time game enters library
-  STATUS_CHANGE //status change 
+  STATUS_CHANGE //status change
+  RATING_CHANGE //rating set or changed - not logged when a rating is cleared
 }
 
 model Activity {
@@ -218,10 +240,11 @@ model Activity {
   gameId String //Game related to change
   createdAt DateTime @default(now()) //when it happened
   status GameStatus //game status
+  rating GameRating? //game rating - only set for RATING_CHANGE entries
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   game Game @relation(fields: [gameId], references: [id], onDelete: Restrict)
-  
+
 
   @@index([userId, createdAt])
   @@index([gameId])

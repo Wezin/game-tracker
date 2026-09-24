@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import type { GameStatus } from "@prisma/client";
+import type { GameStatus, GameRating } from "@prisma/client";
 import { StatusSelect } from "./StatusSelect";
 import { DateCell } from "./DateCell";
+import { RatingSelect } from "./RatingSelect";
+import { ReviewCell } from "./ReviewCell";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { LIBRARY_SORT_COLUMNS, type LibrarySortKey, type SortDir } from "@/lib/librarySort";
 
@@ -15,11 +17,20 @@ export type LibraryRow = {
     title: string;
     year: number | null;
     status: GameStatus;
+    review: string | null;
+    rating: GameRating | null;
     dateStarted: string | null;
     dateFinished: string | null;
     coverUrl: string | null;
     createdAt: string;
 };
+
+//LIBRARY_SORT_COLUMNS includes "recentlyAdded", a real sort key with no
+//data column of its own in this table (unlike the grid's SortBar, which is
+//just a flat list of sort buttons and has no such alignment constraint) -
+//still sortable via the grid toolbar/sidebar dropdown, just not one of this
+//table's own headers.
+const TABLE_HEADER_COLUMNS = LIBRARY_SORT_COLUMNS.filter((col) => col.key !== "recentlyAdded");
 
 //Purely presentational - LibraryView owns the sorted/filtered/paginated rows
 //and the sort state, so switching between this and LibraryGrid never loses
@@ -62,7 +73,14 @@ export function LibraryTable({
             <table className="lib-table">
                 <thead>
                     <tr>
-                        {LIBRARY_SORT_COLUMNS.map((col) => (
+                        {/* LIBRARY_SORT_COLUMNS also includes "recentlyAdded", which is a
+                            valid *sort key* (used by the grid's SortBar and the sidebar's
+                            SortSelect) but was never rendered as its own data column here -
+                            mapping over the full list unfiltered silently shifted every
+                            header after Date Finished one column to the right. Recently
+                            Added is still sortable from the grid toolbar/sidebar dropdown;
+                            it just isn't one of this table's own column headers. */}
+                        {TABLE_HEADER_COLUMNS.map((col) => (
                             <th key={col.key}>
                                 <button
                                     type="button"
@@ -77,6 +95,8 @@ export function LibraryTable({
                                 </button>
                             </th>
                         ))}
+                        {/* Deliberately not part of LIBRARY_SORT_COLUMNS/compareLibraryRows - no review sorting. */}
+                        <th>Review</th>
                         <th className="w-10" aria-hidden="true" />
                     </tr>
                 </thead>
@@ -105,6 +125,14 @@ export function LibraryTable({
                                 />
                             </td>
                             <td>
+                                <RatingSelect
+                                    userGameId={row.id}
+                                    rating={row.rating}
+                                    review={row.review}
+                                    onRatingChange={(rating) => onPatchRow(row.id, { rating })}
+                                />
+                            </td>
+                            <td>
                                 <DateCell
                                     userGameId={row.id}
                                     field="dateStarted"
@@ -118,6 +146,15 @@ export function LibraryTable({
                                     field="dateFinished"
                                     value={row.dateFinished}
                                     onChange={(dateFinished) => onPatchRow(row.id, { dateFinished })}
+                                />
+                            </td>
+                            <td>
+                                <ReviewCell
+                                    userGameId={row.id}
+                                    title={row.title}
+                                    rating={row.rating}
+                                    review={row.review}
+                                    onChange={(patch) => onPatchRow(row.id, patch)}
                                 />
                             </td>
                             <td>

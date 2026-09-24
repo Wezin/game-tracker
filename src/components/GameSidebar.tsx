@@ -8,11 +8,25 @@ import { compareLibraryRows, type LibrarySortKey, type SortDir } from "@/lib/lib
 import type { LibraryRow } from "./LibraryTable";
 import type { Activity, Game } from "@prisma/client";
 
-export type SidebarActivity = Pick<Activity, "id" | "type" | "status"> & { game: Pick<Game, "igdbId" | "title"> };
+//createdAt kept as an ISO string (not Activity's own Date type) - matches
+//every other timestamp already crossing the server/client boundary in this
+//app (LibraryRow's dateStarted/dateFinished/createdAt), so there's one
+//consistent representation to reason about instead of two.
+export type SidebarActivity = Pick<Activity, "id" | "type" | "status" | "rating"> & {
+    createdAt: string;
+    game: Pick<Game, "igdbId" | "title">;
+};
 
 const WIDTH_STORAGE_KEY = "library-sidebar-width";
 const DEFAULT_WIDTH = 256;
 const MIN_WIDTH = 200;
+
+//"9/21/26" - short enough to sit quietly next to an activity line without
+//competing with it; Intl's numeric date format already produces exactly this
+//for en-US (no leading zeros, 2-digit year).
+function formatActivityDate(iso: string) {
+    return new Intl.DateTimeFormat("en-US", { month: "numeric", day: "numeric", year: "2-digit" }).format(new Date(iso));
+}
 
 //Steam-library-style persistent sidebar: the same `rows` the Library tab
 //renders, just as a compact scrollable list, sorted/searched by the exact
@@ -34,6 +48,7 @@ export function GameSidebar({
     userName,
     onFocusGame,
     onOpenPreview,
+    onRemoveActivity,
 }: {
     rows: LibraryRow[];
     search: string;
@@ -45,6 +60,7 @@ export function GameSidebar({
     userName: string | null;
     onFocusGame: (row: LibraryRow) => void;
     onOpenPreview: (igdbId: number) => void;
+    onRemoveActivity: (id: string) => void;
 }) {
     const [collapsed, setCollapsed] = useState(false);
     const [width, setWidth] = useState(DEFAULT_WIDTH);
@@ -173,7 +189,23 @@ export function GameSidebar({
                     <div className="mt-2 space-y-2">
                         {activity.map((entry) => (
                             <div key={entry.id} className="sidebar-activity-item">
-                                <ActivityMessage entry={entry} userName={userName} />
+                                <div className="flex items-start justify-between gap-2">
+                                    <div className="min-w-0 flex-1">
+                                        <ActivityMessage entry={entry} userName={userName} />
+                                        <div className="mt-1 text-[10px]" style={{ color: "var(--muted-2)" }}>
+                                            {formatActivityDate(entry.createdAt)}
+                                        </div>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => onRemoveActivity(entry.id)}
+                                        className="sidebar-activity-clear-btn"
+                                        title="Clear this activity"
+                                        aria-label="Clear this activity"
+                                    >
+                                        ×
+                                    </button>
+                                </div>
                             </div>
                         ))}
                     </div>

@@ -4,7 +4,7 @@ import { createContext, useContext } from "react";
 import type { LibraryRow } from "@/components/LibraryTable";
 import type { ListItemData } from "@/components/ListDetailEditor";
 import type { ListCardData } from "@/components/SortableLists";
-import type { updateUserGameStatus, updateUserGameDates } from "@/app/actions/library";
+import type { updateUserGameStatus, updateUserGameDates, updateUserGameReviewAndRating } from "@/app/actions/library";
 import type { getListDetail } from "@/app/actions/lists";
 
 //Same-shaped alternatives to the real server actions these leaf components
@@ -27,6 +27,14 @@ export type LibraryActions = {
         field: "dateStarted" | "dateFinished",
         value: string | null
     ) => ReturnType<typeof updateUserGameDates>;
+    //Both fields are always written together (see the server action's own
+    //comment) - a caller that only means to change one must pass the other's
+    //current value through unchanged.
+    updateRatingReview: (
+        userGameId: string,
+        review: string | null,
+        rating: string | null
+    ) => ReturnType<typeof updateUserGameReviewAndRating>;
     remove: (userGameId: string) => Promise<void>;
 };
 
@@ -41,6 +49,11 @@ export type ListActions = {
     reorderItems: (listId: string, orderedItemIds: string[]) => Promise<void>;
     removeGames: (listId: string, gameIds: string[]) => Promise<void>;
     reorderLists: (orderedListIds: string[]) => Promise<void>;
+    //Guest-only cleanup MainWorkspace calls directly (not through a leaf
+    //component, so it's synchronous) whenever a game leaves the guest
+    //library - mirrors the real removeUserGameFromLibrary's own ListItem
+    //cleanup, since the guest list store has no DB to cascade through.
+    removeGameFromAllLists: (gameId: string) => void;
 };
 
 const LibraryActionsContext = createContext<LibraryActions | null>(null);

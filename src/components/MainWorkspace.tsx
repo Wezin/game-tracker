@@ -11,8 +11,10 @@ import { GameSearchResults } from "./GameSearchResults";
 import { GamePreviewModal } from "./GamePreviewModal";
 import { LibraryActionsProvider, ListActionsProvider } from "@/lib/workspaceActions";
 import { useGuestActivityLog, useGuestLibraryActions, useGuestListsActions } from "@/lib/guestWorkspace";
+import { deleteActivity } from "@/app/actions/library";
 import type { LibraryRow } from "./LibraryTable";
 import type { ListCardData } from "./SortableLists";
+import type { GameStatus } from "@prisma/client";
 
 //Top-level client orchestrator for the unified "one main page" workspace.
 //Owns exactly the state that needs to be shared across the sidebar/header/tabs:
@@ -52,10 +54,93 @@ export function MainWorkspace({
     const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
     const [previewIgdbId, setPreviewIgdbId] = useState<number | null>(null);
 
+    //Made mutable (unlike rows/lists, which already had this via their own
+    //hooks) purely so the sidebar's clear button has local state to remove
+    //from - the signed-in activity feed was previously just the raw
+    //server-fetched prop, never touched again after the initial render.
+    const [signedInActivity, setSignedInActivity] = useState(activity);
     const guestActivityLog = useGuestActivityLog();
     const guestLibraryActions = useGuestLibraryActions(rows, guestActivityLog.pushActivity);
     const guestListActions = useGuestListsActions();
-    const effectiveActivity = guest ? guestActivityLog.activity : activity;
+    const effectiveActivity = guest ? guestActivityLog.activity : signedInActivity;
+
+    function handleRemoveActivity(id: string) {
+        if (guest) {
+            guestActivityLog.removeActivity(id);
+            return;
+        }
+        const entry = signedInActivity.find((a) => a.id === id);
+        setSignedInActivity((prev) => prev.filter((a) => a.id !== id)); //optimistic
+        void deleteActivity(id).catch(() => {
+            if (entry) setSignedInActivity((prev) => (prev.some((a) => a.id === id) ? prev : [entry, ...prev]));
+        });
+    }
+
+    //Local-only mirror of what the server actions already log to the real
+    //Activity table (see updateUserGameStatus/updateUserGameReviewAndRating/
+    //quickAddGameToLibrary) - without this, a signed-in user's sidebar would
+    //only ever show activity as of the last full page load, since
+    //signedInActivity is otherwise never written to after mount. Guest mode
+    //doesn't need this: its own updateStatus/updateRatingReview/quickAdd
+    //already call pushActivity directly (see guestWorkspace.ts).
+    //
+    //Uses a synthetic id/timestamp rather than the server's real ones (the
+    //patch/row shapes passed in here have no slot for that without changing
+    //onPatchRow's signature everywhere it's used) - on refresh this entry is
+    //replaced by the real persisted one from the next page load. The one
+    //known edge case: clearing this exact entry via the sidebar's clear
+    //button *before* ever refreshing will fail server-side (the synthetic id
+    //doesn't exist yet) and revert back into view - narrow enough not to be
+    //worth a larger refactor to avoid.
+    function pushSignedInActivity(entry: { type: "STATUS_CHANGE" | "RATING_CHANGE" | "LIBRARY_ADD"; status: GameStatus; rating: LibraryRow["rating"]; igdbId: number; title: string }) {
+        setSignedInActivity((prev) =>
+            [
+                {
+                    id: `local-activity-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+                    type: entry.type,
+                    status: entry.status,
+                    rating: entry.rating,
+                    createdAt: new Date().toISOString(),
+                    game: { igdbId: entry.igdbId, title: entry.title },
+                },
+                ...prev,
+            ].slice(0, 8)
+        );
+    }
+
+    //Wraps patchRow/addRow (unchanged - still the single source of truth for
+    //the shared rows array) purely to also log activity for a signed-in user,
+    //following the exact same "only a genuine change" rules the server
+    //actions themselves enforce.
+    function handlePatchRow(id: string, patch: Partial<LibraryRow>) {
+        const current = rows.find((r) => r.id === id);
+        patchRow(id, patch);
+        if (guest || !current) return;
+
+        if (patch.status !== undefined && patch.status !== current.status) {
+            pushSignedInActivity({ type: "STATUS_CHANGE", status: patch.status, rating: current.rating, igdbId: current.igdbId, title: current.title });
+        }
+        if (patch.rating !== undefined && patch.rating !== null && patch.rating !== current.rating) {
+            pushSignedInActivity({ type: "RATING_CHANGE", status: current.status, rating: patch.rating, igdbId: current.igdbId, title: current.title });
+        }
+    }
+
+    function handleAddRow(row: LibraryRow) {
+        const alreadyPresent = rows.some((r) => r.id === row.id);
+        addRow(row);
+        if (!guest && !alreadyPresent) {
+            pushSignedInActivity({ type: "LIBRARY_ADD", status: row.status, rating: null, igdbId: row.igdbId, title: row.title });
+        }
+    }
+
+    //Wraps removeRow purely to also drop the game from every one of the
+    //guest's own lists (the real removeUserGameFromLibrary server action
+    //already does this itself - see its comment - so a signed-in user needs
+    //nothing extra here).
+    function handleRemoveRow(row: LibraryRow) {
+        removeRow(row);
+        if (guest) guestListActions.removeGameFromAllLists(row.gameId);
+    }
 
     const stats = useMemo(() => {
         let played = 0, backlog = 0, playing = 0;
@@ -89,6 +174,7 @@ export function MainWorkspace({
                 userName={guest ? "You" : userName}
                 onFocusGame={handleFocusGame}
                 onOpenPreview={handleOpenPreview}
+                onRemoveActivity={handleRemoveActivity}
             />
 
             <div className="workspace-main">
@@ -111,17 +197,18 @@ export function MainWorkspace({
                 <ViewTabs active={activeView} onChange={setActiveView} />
 
                 <div className="workspace-content">
-                    <div style={{ display: activeView === "library" ? "block" : "none" }} className="px-4 py-3">
+                    <div style={{ display: activeView === "library" ? "block" : "none" }} className="px-4 py-3 h-full">
                         <LibraryView
                             rows={rows}
-                            onPatchRow={patchRow}
-                            onRemoveRow={removeRow}
+                            onPatchRow={handlePatchRow}
+                            onRemoveRow={handleRemoveRow}
                             search={search}
                             onSearchChange={setSearch}
                             sortKey={sortKey}
                             sortDir={sortDir}
                             onToggleSort={toggleSort}
                             hideSearchAndSort
+                            fillHeight
                             focusRequest={focusRequest}
                             onOpenPreview={handleOpenPreview}
                         />
@@ -132,7 +219,7 @@ export function MainWorkspace({
                     </div>
 
                     <div style={{ display: activeView === "search" ? "block" : "none" }} className="px-4 py-3">
-                        <GameSearchResults signedIn={!guest} onGameAdded={(row) => row && addRow(row)} onOpenPreview={handleOpenPreview} />
+                        <GameSearchResults signedIn={!guest} onGameAdded={(row) => row && handleAddRow(row)} onOpenPreview={handleOpenPreview} />
                     </div>
                 </div>
             </div>
@@ -142,9 +229,9 @@ export function MainWorkspace({
                     igdbId={previewIgdbId}
                     onClose={() => setPreviewIgdbId(null)}
                     libraryRows={rows}
-                    onPatchRow={patchRow}
-                    onRemoveRow={removeRow}
-                    onAddRow={addRow}
+                    onPatchRow={handlePatchRow}
+                    onRemoveRow={handleRemoveRow}
+                    onAddRow={handleAddRow}
                 />
             )}
         </div>

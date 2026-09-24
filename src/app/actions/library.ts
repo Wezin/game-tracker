@@ -1,10 +1,11 @@
 "use server"; // Marks this files exproted functions as Server Actions (Run on server, not browser)
 
 import { prisma } from "@/lib/prisma"; //import Prisma client so we can talk to Postgres
-import { GameStatus, ActivityType } from "@prisma/client"; //import statuses from db
+import { GameStatus, ActivityType, GameRating } from "@prisma/client"; //import statuses from db
 import { redirect } from "next/navigation"; // Redirects the uiser to another page after certain action finishes
 import { requireCurrentUser, getCurrentUser } from "@/lib/currentUser";
 import { getGameByIgdbId, igdbResizeImageUrl } from "@/lib/igdb";
+import { MAX_REVIEW_LENGTH } from "@/components/RatingPill";
 
 //Add game to library
 export async function addGameToLibrary(formData: FormData){
@@ -154,6 +155,8 @@ export async function quickAddGameToLibrary(igdbId: number, statusInput: string)
             title: ensuredGame.title,
             year: ensuredGame.releaseDate ? new Date(ensuredGame.releaseDate).getUTCFullYear() : null,
             status,
+            review: null,
+            rating: null,
             dateStarted: null,
             dateFinished: null,
             coverUrl: ensuredGame.coverUrl ? igdbResizeImageUrl(ensuredGame.coverUrl, "t_cover_big_2x") : null,
@@ -225,10 +228,20 @@ export async function removeUserGameFromLibrary(userGameId: string) {
     if (!userGameId) throw new Error("Missing userGameId");
     const user = await requireCurrentUser();
 
-    const result = await prisma.userGame.deleteMany({
-        where: { id: userGameId, userId: user.id },
-    });
-    if (result.count === 0) throw new Error("Library entry not found");
+    const existing = await prisma.userGame.findFirst({ where: { id: userGameId, userId: user.id } });
+    if (!existing) throw new Error("Library entry not found");
+
+    //Removing a game from the library also drops it out of every one of this
+    //user's own lists. ListItem has no relation to UserGame (only to Game),
+    //so nothing cascades here automatically - without this, the ListItem row
+    //survives untouched, and the game silently reappears in whatever list(s)
+    //it used to belong to the moment it's re-added to the library, with no
+    //sign that ever happened. getListDetail's own "hide if not in library"
+    //filter stays in place too, as a harmless extra safeguard.
+    await prisma.$transaction([
+        prisma.userGame.deleteMany({ where: { id: userGameId, userId: user.id } }),
+        prisma.listItem.deleteMany({ where: { gameId: existing.gameId, list: { userId: user.id } } }),
+    ]);
 }
 
 //Shared by the standalone /games/[igdbId] page and the unified workspace's
@@ -264,6 +277,8 @@ export async function getGameDetail(igdbId: number) {
                 id: userGame.id,
                 gameId: userGame.gameId,
                 status: userGame.status,
+                review: userGame.review,
+                rating: userGame.rating,
                 dateStarted: userGame.dateStarted ? userGame.dateStarted.toISOString() : null,
                 dateFinished: userGame.dateFinished ? userGame.dateFinished.toISOString() : null,
             }
@@ -293,3 +308,71 @@ export async function deleteGameFromLibrary(formData: FormData){
     redirect(`/games/${igdbId}`);
 }
 
+//Non-redirecting rating+review edit, used by the library table's quick rating
+//select (RatingSelect) and the game preview's full editor (RatingReviewEditor).
+//Both fields are always written together (matches the DB row - there's no
+//partial-update variant), so callers that only mean to change one field must
+//pass the other's current value through unchanged.
+export async function updateUserGameReviewAndRating(userGameId: string, review: string | null, ratingInput: string | null) {
+    if (!userGameId) throw new Error("Missing userGameId");
+    if (ratingInput !== null && !(ratingInput in GameRating)) throw new Error("Invalid rating");
+
+    const user = await requireCurrentUser();
+    const rating: GameRating | null = ratingInput === null ? null : GameRating[ratingInput as keyof typeof GameRating];
+
+    const cleanReview = review?.trim() || null;
+
+    if(cleanReview && cleanReview.length > MAX_REVIEW_LENGTH) throw new Error("Review is too long");
+
+    //Read first (still scoped to this user) so we know the previous rating -
+    //updateMany below doesn't return the row it touched, and we need the old
+    //value to tell a genuine rating change from "review edited, rating left
+    //alone" (which would otherwise look identical to the write itself).
+    const existing = await prisma.userGame.findFirst({ where: { id: userGameId, userId: user.id } });
+    if (!existing) throw new Error("Library entry not found");
+
+    const result = await prisma.userGame.updateMany({
+        where: { id: userGameId, userId: user.id },
+        data: { rating,
+                review: cleanReview,
+        },
+    });
+
+    if(result.count === 0) throw new Error("Library entry not found");
+
+    //Only log when the rating actually changed to a real value - re-saving
+    //the same rating (e.g. just editing the review) shouldn't spam the feed.
+    //Clearing a rating (-> null) is deliberately not logged either: every
+    //other activity type reads as a forward, positive moment (added,
+    //started playing, finished, platinumed) - clearing a rating is tidying
+    //up, not something worth broadcasting the same way setting one is.
+    if (rating !== null && rating !== existing.rating) {
+        await prisma.activity.create({
+            data: {
+                userId: user.id,
+                gameId: existing.gameId,
+                type: "RATING_CHANGE",
+                status: existing.status,
+                rating,
+            },
+        });
+    }
+
+    return {
+        rating,
+        review: cleanReview,
+    };
+}
+
+//Non-redirecting removal for the sidebar's recent-activity clear button -
+//only removes the activity log entry itself, never the underlying library
+//row/game.
+export async function deleteActivity(activityId: string) {
+    if (!activityId) throw new Error("Missing activityId");
+    const user = await requireCurrentUser();
+
+    const result = await prisma.activity.deleteMany({
+        where: { id: activityId, userId: user.id },
+    });
+    if (result.count === 0) throw new Error("Activity not found");
+}

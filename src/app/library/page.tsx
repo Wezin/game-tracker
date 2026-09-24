@@ -12,7 +12,7 @@ export default async function LibraryPage() {
     const rows = await getLibraryRows(user.id);
 
     return( //return library UI
-        <div className="page">
+        <div className="page-wide">
             <div className="page-header"> {/* Header row layout */}
                 <h1 className="page-title">My Library</h1> {/* Page title */}
                 <Link className="btn btn-primary btn-sm" href="/games/search">Search Games</Link> {/* Link to add game */}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { SortableLists, type ListCardData } from "./SortableLists";
 import { ListDetailEditor } from "./ListDetailEditor";
 import { CreateListModal } from "./CreateListModal";
@@ -33,6 +33,11 @@ export function ListsWorkspace({
     const persistGetDetail = ctx?.getDetail ?? getListDetail;
     const persistCreateList = ctx?.createList ?? createListInline;
     const persistRemoveList = ctx?.removeList ?? removeListInline;
+
+    //Drives SortableLists' cover filtering (see its own `libraryGameIds`
+    //comment) so a game removed from the library disappears from every list's
+    //preview collage immediately, not just the one currently open.
+    const libraryGameIds = useMemo(() => new Set(libraryRows.map((r) => r.gameId)), [libraryRows]);
 
     async function openList(id: string) {
         setSelectedListId(id);
@@ -68,7 +73,7 @@ export function ListsWorkspace({
         });
     }
 
-    function handleSummaryChange(summary: { name: string; itemCount: number; covers: (string | null)[] }) {
+    function handleSummaryChange(summary: { name: string; itemCount: number; covers: { gameId: string; coverUrl: string | null }[] }) {
         if (!selectedListId) return;
         setLists((prev) => prev.map((l) => (l.id === selectedListId ? { ...l, ...summary } : l)));
     }
@@ -111,7 +116,13 @@ export function ListsWorkspace({
                 </button>
             </div>
 
-            <SortableLists lists={lists} onListsChange={setLists} onDelete={handleDelete} onSelectList={openList} />
+            <SortableLists
+                lists={lists}
+                onListsChange={setLists}
+                onDelete={handleDelete}
+                onSelectList={openList}
+                libraryGameIds={libraryGameIds}
+            />
 
             {showCreateModal && (
                 <CreateListModal onCreate={handleCreate} onClose={() => setShowCreateModal(false)} />

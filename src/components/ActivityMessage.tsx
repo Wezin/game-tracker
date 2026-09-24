@@ -1,4 +1,5 @@
 import { STATUS_FG_VAR } from "./StatusPill";
+import { RATING_LABEL } from "./RatingPill";
 import type { Activity, Game, GameStatus } from "@prisma/client";
 
 //Highlights the status word (in its status colour) and bolds the game name,
@@ -9,7 +10,7 @@ export function ActivityMessage({
     entry,
     userName,
 }: {
-    entry: Pick<Activity, "type" | "status"> & { game: Pick<Game, "title"> };
+    entry: Pick<Activity, "type" | "status" | "rating"> & { game: Pick<Game, "title"> };
     userName: string | null;
 }) {
     //Bold alone doesn't stand out much against the feed's muted body text
@@ -20,6 +21,13 @@ export function ActivityMessage({
 
     if (entry.type === "LIBRARY_ADD") {
         return <>{userName} has added {gameName} to their library</>;
+    }
+
+    if (entry.type === "RATING_CHANGE") {
+        //entry.rating should always be set for this type (see where it's
+        //created) - the fallback just avoids ever rendering a blank grade.
+        const ratingLabel = entry.rating ? RATING_LABEL[entry.rating] : "a rating";
+        return <>{userName} rated {gameName} <strong style={{ color: "var(--foreground)" }}>{ratingLabel}</strong></>;
     }
 
     const statusWord = (label: string) => (

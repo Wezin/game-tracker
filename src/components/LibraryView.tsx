@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { LibraryTable, type LibraryRow } from "./LibraryTable";
 import { LibraryGrid } from "./LibraryGrid";
 import { SortBar } from "./SortBar";
-import { Pagination } from "./Pagination";
 import { removeUserGameFromLibrary } from "@/app/actions/library";
 import {
     LIBRARY_SORT_COLUMNS,
@@ -16,7 +15,11 @@ import {
 
 const VIEW_STORAGE_KEY = "library-view";
 const STATUS_ICON_STORAGE_KEY = "library-show-status-icon";
-const PAGE_SIZE = 24;
+//Initial/incremental batch size for the Library's "Load more" behaviour
+//(both table and grid) - the full filtered/sorted row list already lives in
+//memory (see visibleRows below), so this is purely how many of it are
+//rendered at once, not a server-side page.
+const BATCH_SIZE = 40;
 export type View = "table" | "grid";
 export type FocusRequest = { rowId: string; nonce: number };
 
@@ -105,6 +108,7 @@ export function LibraryView({
     onStatusFilterChange,
     focusRequest,
     onOpenPreview,
+    fillHeight = false,
 }: {
     rows: LibraryRow[];
     onPatchRow: (id: string, patch: Partial<LibraryRow>) => void;
@@ -129,10 +133,17 @@ export function LibraryView({
     //an in-page preview; the standalone page has neither.
     focusRequest?: FocusRequest | null;
     onOpenPreview?: (igdbId: number) => void;
+    //Only the unified workspace opts in (see MainWorkspace) - lets the table
+    //view's own wrapper grow to fill whatever vertical space its flex
+    //container actually has (e.g. more room once the profile header
+    //collapses) instead of a fixed max-height. The standalone /library page
+    //has no such flex-height ancestor to fill, so it leaves this off and
+    //keeps the table's existing fixed-height behavior unchanged.
+    fillHeight?: boolean;
 }) {
     const [view, setView] = useState<View>("table");
     const [showStatusIcon, setShowStatusIcon] = useState(true);
-    const [page, setPage] = useState(1);
+    const [visibleCount, setVisibleCount] = useState(BATCH_SIZE);
     const [highlightedRowId, setHighlightedRowId] = useState<string | null>(null);
     const lastFocusNonce = useRef<number | null>(null);
 
@@ -150,6 +161,7 @@ export function LibraryView({
 
     function selectView(next: View) {
         setView(next);
+        setVisibleCount(BATCH_SIZE);
         window.localStorage.setItem(VIEW_STORAGE_KEY, next);
     }
 
@@ -168,15 +180,24 @@ export function LibraryView({
         return [...filtered].sort((a, b) => compareLibraryRows(a, b, sortKey, sortDir));
     }, [rows, statusFilter, search, sortKey, sortDir]);
 
-    const totalPages = Math.max(1, Math.ceil(visibleRows.length / PAGE_SIZE));
-    //Clamped at render time rather than reset via an effect - if a filter/search
-    //change shrinks the result set out from under an already-open later page,
-    //this just quietly shows page 1 instead of an empty page, no extra state.
-    const safePage = Math.min(page, totalPages);
-    const pageRows = visibleRows.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
+    //Resets the visible batch back to the first BATCH_SIZE whenever the
+    //*result set's composition* changes (search/filter/sort) - a plain edit
+    //to an already-visible row (status/rating/review/etc, which changes
+    //`rows` but not these) deliberately does not reset it, or every rating
+    //change would collapse the list back down while you're scrolled through it.
+    //View-switching resets it too, but via selectView() below instead of a
+    //`view` dependency here - the sidebar's focus-jump effect further down
+    //also calls setView, and if this effect watched `view` it would fire
+    //right after and stomp the batch size it just grew to reveal that row.
+    useEffect(() => {
+        setVisibleCount(BATCH_SIZE);
+    }, [statusFilter, search, sortKey, sortDir]);
 
-    //Sidebar → Library focus: jump to whatever page contains the requested
-    //row, highlight it briefly, and scroll it into view once it's painted.
+    const shownRows = visibleRows.slice(0, visibleCount);
+    const hasMore = visibleCount < visibleRows.length;
+
+    //Sidebar → Library focus: grow the visible batch to cover the requested
+    //row (if it isn't already), highlight it, and scroll it into view once painted.
     useEffect(() => {
         if (!focusRequest || focusRequest.nonce === lastFocusNonce.current) return;
         lastFocusNonce.current = focusRequest.nonce;
@@ -184,9 +205,8 @@ export function LibraryView({
         const index = visibleRows.findIndex((r) => r.id === focusRequest.rowId);
         if (index === -1) return; //filtered out by search, or not this user's row
 
-        const targetPage = Math.floor(index / PAGE_SIZE) + 1;
         setView("table");
-        setPage(targetPage);
+        setVisibleCount((c) => Math.max(c, index + 1));
         setHighlightedRowId(focusRequest.rowId);
 
         const timeout = window.setTimeout(() => {
@@ -201,7 +221,7 @@ export function LibraryView({
     }, [focusRequest]);
 
     return (
-        <div>
+        <div className={fillHeight && view === "table" ? "lib-view-fill" : undefined}>
             <div className="flex flex-wrap items-center gap-3">
                 {!hideSearchAndSort && (
                     <input
@@ -230,7 +250,7 @@ export function LibraryView({
                 </div>
                 {view === "grid" && (
                     <button type="button" className="btn btn-ghost btn-sm" onClick={toggleShowStatusIcon}>
-                        {showStatusIcon ? "Hide status icon" : "Show status icon"}
+                        {showStatusIcon ? "Hide status & rating" : "Show status & rating"}
                     </button>
                 )}
             </div>
@@ -245,10 +265,7 @@ export function LibraryView({
                             key={f.value}
                             type="button"
                             className={`nav-link pb-3 ${statusFilter === f.value ? "nav-link-active" : ""}`}
-                            onClick={() => {
-                                onStatusFilterChange(f.value);
-                                setPage(1);
-                            }}
+                            onClick={() => onStatusFilterChange(f.value)}
                         >
                             {f.label}
                         </button>
@@ -262,7 +279,7 @@ export function LibraryView({
 
             {view === "table" ? (
                 <LibraryTable
-                    rows={pageRows}
+                    rows={shownRows}
                     sortKey={sortKey}
                     sortDir={sortDir}
                     onToggleSort={onToggleSort}
@@ -274,7 +291,7 @@ export function LibraryView({
                 />
             ) : (
                 <LibraryGrid
-                    rows={pageRows}
+                    rows={shownRows}
                     onPatchRow={onPatchRow}
                     onOpenPreview={onOpenPreview}
                     highlightedRowId={highlightedRowId}
@@ -283,7 +300,13 @@ export function LibraryView({
                 />
             )}
 
-            <Pagination page={safePage} totalPages={totalPages} onChange={setPage} />
+            {hasMore && (
+                <div className="mt-8 flex justify-center">
+                    <button type="button" className="btn btn-ghost" onClick={() => setVisibleCount((c) => c + BATCH_SIZE)}>
+                        Load More ({visibleRows.length - visibleCount} more)
+                    </button>
+                </div>
+            )}
         </div>
     );
 }

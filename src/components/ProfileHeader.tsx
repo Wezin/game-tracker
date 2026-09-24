@@ -14,6 +14,8 @@ export type FavouriteGameData = {
     coverUrl: string | null;
 };
 
+const EXPANDED_STORAGE_KEY = "profile-header-expanded";
+
 //Instagram-profile-style header: avatar/name/bio/Edit Profile/favourites, all
 //from the existing Profile data (just relaid out - see /app/profile/page.tsx
 //for the reused queries). Fully collapsible - collapsed hides everything down
@@ -48,6 +50,21 @@ export function ProfileHeader({
     const [openMenuSlot, setOpenMenuSlot] = useState<number | null>(null);
     const [pickerSlot, setPickerSlot] = useState<number | null>(null);
     const menuRef = useRef<HTMLDivElement | null>(null);
+
+    //Restore the saved collapsed/expanded choice after mount only, so SSR/
+    //first client render both use `expanded: true` and stay in sync (no
+    //hydration mismatch warning) - same reasoning as GameSidebar's own
+    //saved-width restore.
+    useEffect(() => {
+        const saved = window.localStorage.getItem(EXPANDED_STORAGE_KEY);
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage is only readable client-side
+        if (saved === "0") setExpanded(false);
+    }, []);
+
+    function toggleExpanded(next: boolean) {
+        setExpanded(next);
+        window.localStorage.setItem(EXPANDED_STORAGE_KEY, next ? "1" : "0");
+    }
 
     useEffect(() => {
         if (openMenuSlot === null) return;
@@ -102,9 +119,16 @@ export function ProfileHeader({
 
     if (!expanded) {
         return (
-            <button type="button" className="profile-collapsed-bar" onClick={() => setExpanded(true)}>
+            <button
+                type="button"
+                className="profile-collapsed-bar"
+                onClick={() => toggleExpanded(true)}
+                title="Expand profile"
+                aria-label="Expand profile"
+                aria-expanded={false}
+            >
                 <span>{userName}</span>
-                <span className="profile-collapse-toggle" aria-hidden="true">▼</span>
+                <span aria-hidden="true">Expand ▼</span>
             </button>
         );
     }
@@ -143,13 +167,13 @@ export function ProfileHeader({
 
                     <button
                         type="button"
-                        className="profile-collapse-toggle"
-                        onClick={() => setExpanded(false)}
+                        className="btn btn-ghost btn-sm shrink-0 self-start"
+                        onClick={() => toggleExpanded(false)}
                         title="Collapse profile"
                         aria-label="Collapse profile"
                         aria-expanded={true}
                     >
-                        ▲
+                        Collapse ▲
                     </button>
                 </div>
 

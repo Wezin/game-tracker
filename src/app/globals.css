@@ -209,6 +209,16 @@ body {
     @apply mx-auto w-full max-w-6xl px-6 py-10 sm:px-8;
   }
 
+  /* Wider variant of .page for content that benefits from more horizontal
+     room than the site's usual reading-width pages - the standalone /library
+     table specifically, so it isn't cramped into a narrow centered column on
+     wide screens. A deliberately generous cap (not "no cap"), not a global
+     change to .page itself, which many unrelated pages still use as-is. */
+  .page-wide {
+    @apply mx-auto w-full px-6 py-10 sm:px-8;
+    max-width: 100rem;
+  }
+
   .page-header {
     @apply flex flex-wrap items-center justify-between gap-4;
   }
@@ -465,7 +475,8 @@ body {
   }
 
   .status-menu {
-    @apply absolute left-0 top-full z-20 mt-1.5 w-40 space-y-1 rounded-xl p-1.5 shadow-lg;
+    @apply absolute left-0 top-full z-20 mt-1.5 w-40 space-y-1 overflow-y-auto rounded-xl p-1.5 shadow-lg;
+    max-height: 12rem;
     background: var(--surface);
     border: 1px solid var(--border-strong);
   }
@@ -478,25 +489,28 @@ body {
     right: 0;
   }
 
-  /* Hover-revealed "..." status-change trigger for the library grid's cards
-     (see GridStatusMenu) - a fixed dark chip regardless of theme, since it
-     sits on top of unpredictable cover art rather than the app's own surface. */
-  .card-menu-trigger {
-    @apply flex cursor-pointer items-center justify-center rounded-full text-base leading-none;
-    background: rgba(0, 0, 0, 0.55);
+  /* Status+rating info strip, bottom-left of a grid card (see GridHoverInfo)
+     - a dark gradient scrim (not a solid chip) so it reads fine over any
+     cover art without boxing off much of the image. Positioned as a sibling
+     of the card's own Link/button, not nested inside .cover - its rating
+     control opens a menu that .cover's own overflow:hidden would otherwise
+     clip - so `bottom-7` (not `bottom-0`) manually offsets it up past the
+     title row's height (mt-2 + text-sm's line-height = 8px + 20px = 28px)
+     to still land flush with the cover's own bottom edge. */
+  .lib-card-hover-info {
+    @apply absolute inset-x-0 bottom-7 z-10 flex items-center gap-1.5 rounded-b-xl px-2.5 py-2 text-xs font-semibold;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.75), rgba(0, 0, 0, 0));
     color: #ffffff;
-    border: 1.5px solid rgba(255, 255, 255, 0.35);
   }
-  .card-menu-trigger:hover:not(:disabled) {
-    background: rgba(0, 0, 0, 0.7);
-  }
-  .card-menu-trigger:focus-visible {
-    outline: 2px solid #ffffff;
-    outline-offset: 2px;
-  }
-  .card-menu-trigger:disabled {
-    cursor: not-allowed;
-    opacity: 0.6;
+
+  /* Opens upward instead of downward - for a trigger pinned to a card's
+     bottom edge (the grid's rating menu), where a downward menu would run
+     off the bottom of the card/grid. */
+  .status-menu-up {
+    top: auto;
+    bottom: 100%;
+    margin-top: 0;
+    margin-bottom: 0.375rem;
   }
 
   .status-menu-item {
@@ -516,12 +530,48 @@ body {
     /* Bounded so THIS box (not an ancestor) is what actually scrolls, which is
        what makes `.lib-table thead`'s position:sticky below pin correctly -
        sticky only "locks" relative to its nearest scrolling ancestor, and this
-       is deliberately that ancestor. 50vh (not a taller fraction) keeps it
-       reliably smaller than the space left after the workspace's header/tabs/
-       toolbar, in both the standalone page and the unified workspace, so the
-       table - not some outer container - is what actually scrolls. */
+       is deliberately that ancestor. Fixed at 50vh here as a safe default for
+       contexts with no definite-height flex ancestor to fill (the standalone
+       /library page) - the unified workspace overrides this via .lib-view-fill
+       below, since a fixed fraction can't adapt when the profile header
+       collapses/expands and genuinely changes how much room is available. */
     max-height: 50vh;
     border: 1px solid var(--border);
+  }
+
+  /* Applied to LibraryView's root only in the unified workspace's table view
+     (see LibraryView's `fillHeight` prop) - lets the table's own wrapper size
+     itself against whatever vertical space is actually available in its flex
+     container (more room once the profile header collapses, less once it
+     re-expands) instead of the fixed max-height above, which can't tell the
+     difference. */
+  .lib-view-fill {
+    @apply flex h-full min-h-0 flex-col;
+  }
+
+  /* Only above the .workspace-shell mobile breakpoint below (900px), where
+     that shell (and everything under it) actually has the definite height
+     this depends on. Under 900px .workspace-shell/.workspace-content switch
+     to auto height + normal page scroll, so this flex-fill approach would
+     silently degrade into "no cap at all" instead of falling back to
+     anything - explicitly scoping it here means mobile just keeps the base
+     .lib-table-wrap rule's fixed max-height above, its original working
+     bounded-scroll-with-sticky-header behaviour, unchanged. */
+  @media (min-width: 901px) {
+    .lib-view-fill .lib-table-wrap {
+      max-height: none;
+      /* flex-grow: 0 (not 1) deliberately - a short library (a handful of
+         rows) should stay its own natural content height, not get stretched
+         to fill every last pixel of a tall window with a big empty
+         scrollable void below the last row. flex-shrink: 1 + min-height: 0
+         is what actually does the useful part: once the *content* is taller
+         than the space available (a long library), the browser shrinks this
+         box down to fit instead of pushing the page/pagination off-screen,
+         and .lib-table-wrap's own overflow:auto takes over as the scrolling
+         box exactly then. */
+      flex: 0 1 auto;
+      min-height: 0;
+    }
   }
 
   .lib-table {
@@ -607,6 +657,16 @@ body {
     background: var(--surface-2);
   }
 
+  /* Review column's preview button (see ReviewCell) - single-line truncated
+     snippet, opens the full editor in a modal on click. */
+  .lib-table-review-btn {
+    @apply block w-full max-w-[14rem] cursor-pointer truncate border-0 bg-transparent p-0 text-left transition-colors duration-150;
+    color: var(--muted);
+  }
+  .lib-table-review-btn:hover {
+    color: var(--foreground);
+  }
+
   /* Brief highlight when the sidebar focuses a game in the Library tab -
      JS-timed (see LibraryView), not CSS-animation-timed, so re-clicking the
      same game while it's still highlighted restarts cleanly. */
@@ -631,6 +691,16 @@ body {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
     gap: 1.25rem;
+  }
+
+  /* Lists tab's grid of list-summary cards - same auto-fill responsiveness as
+     .card-auto-grid, but a list card holds a 2x2 cover collage + text instead
+     of one cover, so it needs a bit more width per column and a tighter gap
+     to sit closer to the Library grid's density instead of towering over it. */
+  .list-card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 1rem;
   }
 
   /* Delete-list button, in edit mode - deliberately louder than a generic ×
@@ -752,6 +822,21 @@ body {
     color: var(--muted);
   }
 
+  /* Hover-revealed so the feed stays visually quiet by default - only shows
+     a clear affordance once you're actually looking at that entry. */
+  .sidebar-activity-clear-btn {
+    @apply flex h-4 w-4 shrink-0 cursor-pointer items-center justify-center rounded-full text-xs leading-none opacity-0 transition-opacity duration-150;
+    color: var(--muted);
+  }
+  .sidebar-activity-item:hover .sidebar-activity-clear-btn,
+  .sidebar-activity-clear-btn:focus-visible {
+    opacity: 1;
+  }
+  .sidebar-activity-clear-btn:hover {
+    color: var(--status-backlog-fg);
+    background: var(--surface);
+  }
+
   /* ---- Profile header (Instagram-desktop-inspired) ---- */
   .profile-header {
     @apply px-4 py-3;
@@ -765,16 +850,6 @@ body {
   }
   .profile-avatar img {
     @apply h-full w-full object-cover;
-  }
-
-  .profile-collapse-toggle {
-    @apply flex h-8 w-8 shrink-0 items-center justify-center self-start rounded-full text-base font-bold transition-colors duration-150;
-    color: var(--foreground);
-    background: var(--surface-2);
-    border: 1px solid var(--border-strong);
-  }
-  .profile-collapse-toggle:hover {
-    background: var(--border-strong);
   }
 
   /* Fully-collapsed profile: everything (avatar, stats, bio, favourites) is

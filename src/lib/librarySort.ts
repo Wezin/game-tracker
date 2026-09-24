@@ -1,16 +1,18 @@
-import type { GameStatus } from "@prisma/client";
+import type { GameRating, GameStatus } from "@prisma/client";
 import { STATUS_ORDER } from "@/components/StatusPill";
+import { RATING_ORDER } from "@/components/RatingPill";
 
 //Shared between the table (clickable column headers) and the grid (a sort
 //toolbar) so both views offer the exact same sort options and behave
 //identically - "universal" sorting, not two slightly different ad-hoc sorts.
-export type LibrarySortKey = "game" | "year" | "status" | "dateStarted" | "dateFinished" | "recentlyAdded";
+export type LibrarySortKey = "game" | "year" | "status" | "rating" | "dateStarted" | "dateFinished" | "recentlyAdded";
 export type SortDir = "asc" | "desc";
 
 export type SortableLibraryRow = {
     title: string;
     year: number | null;
     status: GameStatus;
+    rating: GameRating | null;
     dateStarted: string | null;
     dateFinished: string | null;
     createdAt: string;
@@ -20,6 +22,7 @@ export const LIBRARY_SORT_COLUMNS: { key: LibrarySortKey; label: string; default
     { key: "game", label: "Game", defaultDir: "asc" },
     { key: "year", label: "Year", defaultDir: "desc" },
     { key: "status", label: "Status", defaultDir: "asc" },
+    { key: "rating", label: "Rating", defaultDir: "asc" },
     { key: "dateStarted", label: "Date Started", defaultDir: "desc" },
     { key: "dateFinished", label: "Date Finished", defaultDir: "desc" },
     { key: "recentlyAdded", label: "Recently Added", defaultDir: "desc" },
@@ -41,6 +44,11 @@ const STATUS_RANK: Record<GameStatus, number> = Object.fromEntries(
     STATUS_ORDER.map((s, i) => [s, i])
 ) as Record<GameStatus, number>;
 
+//A+ (best) -> F (worst), matching RATING_ORDER's own order.
+const RATING_RANK: Record<GameRating, number> = Object.fromEntries(
+    RATING_ORDER.map((r, i) => [r, i])
+) as Record<GameRating, number>;
+
 function compareNullableTime(a: string | null, b: string | null, dir: SortDir) {
     if (a === null && b === null) return 0;
     if (a === null) return 1; // blanks always sink to the bottom
@@ -61,6 +69,15 @@ export function compareLibraryRows<T extends SortableLibraryRow>(a: T, b: T, key
         }
         case "status": {
             const diff = STATUS_RANK[a.status] - STATUS_RANK[b.status];
+            return dir === "asc" ? diff : -diff;
+        }
+        case "rating": {
+            //Unrated games always sink to the bottom, same convention as the
+            //nullable date fields below - regardless of asc/desc.
+            if (a.rating === null && b.rating === null) return 0;
+            if (a.rating === null) return 1;
+            if (b.rating === null) return -1;
+            const diff = RATING_RANK[a.rating] - RATING_RANK[b.rating];
             return dir === "asc" ? diff : -diff;
         }
         case "dateStarted":

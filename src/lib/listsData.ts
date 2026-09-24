@@ -22,8 +22,10 @@ export async function getListCards(userId: string): Promise<ListCardData[]> {
         id: entry.id,
         name: entry.name,
         itemCount: entry._count.items,
-        covers: entry.items.map((item) =>
-            item.game.coverUrl ? igdbResizeImageUrl(item.game.coverUrl, "t_cover_big_2x") : null
-        ),
+        createdAt: entry.createdAt.toISOString(),
+        covers: entry.items.map((item) => ({
+            gameId: item.gameId,
+            coverUrl: item.game.coverUrl ? igdbResizeImageUrl(item.game.coverUrl, "t_cover_big_2x") : null,
+        })),
     }));
 }
