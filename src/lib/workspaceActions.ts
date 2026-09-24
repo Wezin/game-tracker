@@ -40,6 +40,9 @@ export type LibraryActions = {
 
 export type ListActions = {
     getDetail: (listId: string) => ReturnType<typeof getListDetail>;
+    //Powers GamePreviewModal's "Add to List" dropdown - every one of the
+    //user's own lists, flagged with whether the given game is already in it.
+    getListsForGame: (gameId: string) => Promise<{ id: string; name: string; alreadyInList: boolean }[]>;
     createList: (name: string, description: string) => Promise<ListCardData>;
     removeList: (listId: string) => Promise<void>;
     //Takes the full row (not just gameId) - the real wrapper only needs

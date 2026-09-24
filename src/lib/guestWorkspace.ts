@@ -164,6 +164,14 @@ export function useGuestListsActions(): ListActions {
         return { id: list.id, name: list.name, description: list.description, createdAtLabel: list.createdAtLabel, items: list.items };
     }, []);
 
+    const getListsForGame = useCallback<ListActions["getListsForGame"]>(async (gameId) => {
+        return Array.from(store.current.values()).map((list) => ({
+            id: list.id,
+            name: list.name,
+            alreadyInList: list.items.some((i) => i.gameId === gameId),
+        }));
+    }, []);
+
     const removeList = useCallback<ListActions["removeList"]>(async (listId) => {
         store.current.delete(listId);
     }, []);
@@ -220,7 +228,7 @@ export function useGuestListsActions(): ListActions {
     }, []);
 
     return useMemo(
-        () => ({ getDetail, createList, removeList, addGame, updateDetails, reorderItems, removeGames, reorderLists, removeGameFromAllLists }),
-        [getDetail, createList, removeList, addGame, updateDetails, reorderItems, removeGames, reorderLists, removeGameFromAllLists]
+        () => ({ getDetail, getListsForGame, createList, removeList, addGame, updateDetails, reorderItems, removeGames, reorderLists, removeGameFromAllLists }),
+        [getDetail, getListsForGame, createList, removeList, addGame, updateDetails, reorderItems, removeGames, reorderLists, removeGameFromAllLists]
     );
 }

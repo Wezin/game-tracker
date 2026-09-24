@@ -207,6 +207,14 @@ export async function addGameToListInline(listId: string, gameId: string): Promi
     const list = await prisma.list.findFirst({ where: { id: listId, userId: user.id } });
     if (!list) throw new Error("List not found");
 
+    //Every existing caller already only ever passes a gameId sourced from the
+    //user's own library rows, but this is a "use server" export reachable
+    //directly (not just through those callers' UI), so ownership is verified
+    //here too rather than trusted from the caller - a game can only be added
+    //to one of your lists if it's genuinely in your own library.
+    const ownsGame = await prisma.userGame.findFirst({ where: { userId: user.id, gameId } });
+    if (!ownsGame) throw new Error("Game not found in your library");
+
     const existing = await prisma.listItem.findUnique({
         where: { listId_gameId: { listId, gameId } },
         include: { game: true },
@@ -225,6 +233,26 @@ export async function addGameToListInline(listId: string, gameId: string): Promi
         coverUrl: item.game.coverUrl ? igdbResizeImageUrl(item.game.coverUrl, "t_cover_big_2x") : null,
         createdAt: item.createdAt.toISOString(),
     };
+}
+
+//Every one of the user's own lists, each flagged with whether the given game
+//is already in it - powers GamePreviewModal's "Add to List" dropdown (name +
+//membership in one query, ordered to match the Lists tab's own manual order).
+export async function getUserListsForGame(gameId: string): Promise<{ id: string; name: string; alreadyInList: boolean }[]> {
+    if (!gameId) throw new Error("Invalid gameId");
+    const user = await requireCurrentUser();
+
+    const lists = await prisma.list.findMany({
+        where: { userId: user.id },
+        orderBy: { position: "asc" },
+        include: { items: { where: { gameId }, select: { id: true } } },
+    });
+
+    return lists.map((list) => ({
+        id: list.id,
+        name: list.name,
+        alreadyInList: list.items.length > 0,
+    }));
 }
 
 //Non-redirecting removal (single or multi-select) for the list detail page's
